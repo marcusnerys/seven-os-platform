@@ -53,7 +53,7 @@ for (const [texto, esperado] of Object.entries(valores)) assert.strictEqual(lerV
 for (const invalido of ['', 'abc', '0', '0,00', '0,004', '-5', '80,5,0x', '99999999999']) {
   assert.strictEqual(lerValorEmReais(invalido), null, `inválido: ${invalido}`);
 }
-for (const [texto, esperado] of [['0', 0], ['0,00', 0], ['R$ 0', 0], ['1.500,00', 1500], ['0,05', 0.05], ['10,999', null], ['', null]]) {
+for (const [texto, esperado] of [['0', 0], ['0,00', 0], ['R$ 0', 0], ['1.500,00', 1500], ['0,05', 0.05], ['10,999', null], ['1.234,567', null], ['1,234.567', null], ['1.234.567', 1234567], ['', null]]) {
   assert.strictEqual(lerPreco(texto), esperado, `preço: ${texto}`);
 }
 // O campo 54 sai sempre em centavos.

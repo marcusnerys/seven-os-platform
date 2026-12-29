@@ -42,7 +42,8 @@
   }
 
   :focus-visible {
-    outline: 2px solid var(--color-ios-gold);
+    /* A cor pura some sobre o fundo claro; esta tem contraste nos dois temas. */
+    outline: 2px solid var(--color-destaque-texto);
     outline-offset: 2px;
   }
 
@@ -98,6 +99,8 @@
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
+    /* Sem isto, o indicador de espera dava milhares de voltas por segundo. */
+    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
 }

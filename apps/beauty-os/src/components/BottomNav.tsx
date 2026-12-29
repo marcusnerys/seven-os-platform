@@ -42,8 +42,9 @@ export default function BottomNav({ activeTab, onTabChange }: BottomNavProps) {
 
           if (tab.isAction) {
             return (
+              // Com poucas abas, colunas iguais: senão o microfone fica solto entre dois rótulos.
+              <div key={tab.id} className={cn('flex justify-center', tabs.length < 6 && 'flex-1')}>
               <button
-                key={tab.id}
                 type="button"
                 onClick={() => setIsVoiceActive(true)}
                 aria-label="Falar com o assistente"
@@ -51,6 +52,7 @@ export default function BottomNav({ activeTab, onTabChange }: BottomNavProps) {
               >
                 <Icon size={24} />
               </button>
+              </div>
             );
           }
 
@@ -61,7 +63,8 @@ export default function BottomNav({ activeTab, onTabChange }: BottomNavProps) {
               onClick={() => onTabChange(tab.id)}
               aria-current={isActive ? 'page' : undefined}
               className={cn(
-                "flex flex-col items-center justify-center gap-1 min-h-14 grow basis-auto min-w-[min(44px,13%)] transition-colors",
+                "flex flex-col items-center justify-center gap-1 min-h-14 grow min-w-[min(44px,13%)] transition-colors",
+                tabs.length < 6 ? "basis-0" : "basis-auto",
                 isActive ? "text-ios-text-primary" : "text-ios-text-secondary"
               )}
             >

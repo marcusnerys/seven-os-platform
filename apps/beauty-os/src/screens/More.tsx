@@ -202,13 +202,13 @@ export default function More() {
       setToast({ message: 'Informe um preço válido (pode ser zero).', type: 'error' });
       return;
     }
-    if (newService.duration <= 0) {
+    if (!(newService.duration > 0)) {
       setToast({ message: 'A duração precisa ser maior que zero.', type: 'error' });
       return;
     }
     setLoadingAction('add-service');
     try {
-      const dados = { name: newService.name.trim(), price: preco, duration: newService.duration || 60 };
+      const dados = { name: newService.name.trim(), price: preco, duration: newService.duration };
       await (newService.id ? updateService(newService.id, dados) : addService(dados));
       setNewService(servicoVazio);
       setToast({ message: newService.id ? 'Serviço atualizado' : 'Serviço adicionado', type: 'success' });
@@ -264,10 +264,10 @@ export default function More() {
         <Cabecalho titulo="Mais" />
 
         <div className="flex items-center gap-4">
-          <button type="button" onClick={handleAvatarClick} aria-label="Trocar a foto" className="relative rounded-full">
+          <button type="button" onClick={handleAvatarClick} disabled={!ehDono} aria-label={ehDono ? 'Trocar a foto do negócio' : 'Sua conta'} className="relative rounded-full">
             <Avatar
               src={user?.user_metadata?.avatar_url || undefined}
-              fallback={(user?.user_metadata?.full_name || settings.studioName || 'U').charAt(0)}
+              fallback={settings.studioName || user?.user_metadata?.full_name || 'U'}
               size="lg"
             />
             {ehDono && (
@@ -350,6 +350,7 @@ export default function More() {
             isOpen={isServicesOpen} 
             onClose={() => { setIsServicesOpen(false); setNewService(servicoVazio); }} 
             title={vertical.serviceNounPlural}
+            alterado={!!(newService.id || newService.name || newService.price)}
           >
             <div className="flex flex-col gap-6">
               <div>
@@ -358,7 +359,7 @@ export default function More() {
                     ref={nomeDoServicoRef}
                     placeholder="Nome do serviço"
                     aria-label="Nome do serviço"
-                    className="bg-white/5 border border-white/10 rounded-xl px-4 py-3 focus:outline-none"
+                    className="bg-white/5 border border-white/10 rounded-xl px-4 py-3 -outline-offset-1"
                     style={{ color: textPrimary, background: inputBg, borderColor: inputBorder }}
                     value={newService.name}
                     onChange={e => setNewService({ ...newService, name: e.target.value })}
@@ -369,7 +370,7 @@ export default function More() {
                       inputMode="decimal"
                       placeholder="Preço (R$)"
                       aria-label="Preço em reais"
-                      className="bg-white/5 border border-white/10 rounded-xl px-4 py-3 focus:outline-none"
+                      className="bg-white/5 border border-white/10 rounded-xl px-4 py-3 -outline-offset-1"
                       style={{ color: textPrimary, background: inputBg, borderColor: inputBorder }}
                       value={newService.price}
                       onChange={e => setNewService({ ...newService, price: e.target.value })}
@@ -378,7 +379,7 @@ export default function More() {
                       type="number"
                       placeholder="Minutos"
                       aria-label="Duração em minutos"
-                      className="bg-white/5 border border-white/10 rounded-xl px-4 py-3 focus:outline-none"
+                      className="bg-white/5 border border-white/10 rounded-xl px-4 py-3 -outline-offset-1"
                       style={{ color: textPrimary, background: inputBg, borderColor: inputBorder }}
                       value={newService.duration || ''}
                       onChange={e => setNewService({ ...newService, duration: parseInt(e.target.value) })}
@@ -459,13 +460,14 @@ export default function More() {
             <div className="flex flex-col gap-6">
               <div className="flex flex-col gap-4">
                 <div className="flex flex-col gap-1">
-                  <label className="text-[13px] font-medium text-ios-text-secondary px-1">{vertical.businessNameLabel}</label>
+                  <label htmlFor="cfg-nome" className="text-[13px] font-medium text-ios-text-secondary px-1">{vertical.businessNameLabel}</label>
                   <div className="relative">
                     <Settings className="absolute left-4 top-1/2 -translate-y-1/2 text-ios-text-secondary opacity-40" size={16} />
                     <input 
                       type="text" 
-                      className="w-full rounded-xl pl-11 pr-4 py-3 focus:outline-none"
+                      className="w-full rounded-xl pl-11 pr-4 py-3 -outline-offset-1"
                       style={{ color: textPrimary, background: inputBg, border: `1px solid ${inputBorder}` }}
+                      id="cfg-nome"
                       value={editSettings.studioName}
                       onChange={e => setEditSettings({ ...editSettings, studioName: e.target.value })}
                     />
@@ -473,13 +475,14 @@ export default function More() {
                 </div>
 
                 <div className="flex flex-col gap-1">
-                  <label className="text-[13px] font-medium text-ios-text-secondary px-1">Localização</label>
+                  <label htmlFor="cfg-local" className="text-[13px] font-medium text-ios-text-secondary px-1">Localização</label>
                   <div className="relative">
                     <MapPin className="absolute left-4 top-1/2 -translate-y-1/2 text-ios-text-secondary opacity-40" size={16} />
                     <input 
                       type="text" 
-                      className="w-full rounded-xl pl-11 pr-4 py-3 focus:outline-none"
+                      className="w-full rounded-xl pl-11 pr-4 py-3 -outline-offset-1"
                       style={{ color: textPrimary, background: inputBg, border: `1px solid ${inputBorder}` }}
+                      id="cfg-local"
                       value={editSettings.location}
                       onChange={e => setEditSettings({ ...editSettings, location: e.target.value })}
                     />
@@ -488,10 +491,11 @@ export default function More() {
 
                 {/* PIX copia e cola: a cobrança pelo app e pela voz usa estes dados. */}
                 <div className="flex flex-col gap-2">
-                  <label className="text-[13px] font-medium text-ios-text-secondary px-1">PIX para cobranças</label>
+                  <h3 className="text-[13px] font-medium text-ios-text-secondary px-1">PIX para cobranças</h3>
                   <input
-                    className="w-full rounded-xl px-4 py-3 focus:outline-none text-[16px]"
+                    className="w-full rounded-xl px-4 py-3 -outline-offset-1 text-[16px]"
                     style={{ color: textPrimary, background: inputBg, border: `1px solid ${inputBorder}` }}
+                    aria-label="Chave PIX"
                     placeholder="Chave PIX (e-mail, CPF/CNPJ, celular ou aleatória)"
                     value={editSettings.pixChave ?? ''}
                     onChange={e => setEditSettings({ ...editSettings, pixChave: e.target.value })}
@@ -507,15 +511,17 @@ export default function More() {
                   })()}
                   <div className="flex gap-2">
                     <input
-                      className="flex-1 min-w-0 rounded-xl px-4 py-3 focus:outline-none text-[16px]"
+                      className="flex-1 min-w-0 rounded-xl px-4 py-3 -outline-offset-1 text-[16px]"
                       style={{ color: textPrimary, background: inputBg, border: `1px solid ${inputBorder}` }}
+                      aria-label="Nome do recebedor"
                       placeholder="Nome do recebedor"
                       value={editSettings.pixNome ?? ''}
                       onChange={e => setEditSettings({ ...editSettings, pixNome: e.target.value })}
                     />
                     <input
-                      className="w-32 rounded-xl px-4 py-3 focus:outline-none text-[16px]"
+                      className="w-32 rounded-xl px-4 py-3 -outline-offset-1 text-[16px]"
                       style={{ color: textPrimary, background: inputBg, border: `1px solid ${inputBorder}` }}
+                      aria-label="Cidade do recebedor"
                       placeholder="Cidade"
                       value={editSettings.pixCidade ?? ''}
                       onChange={e => setEditSettings({ ...editSettings, pixCidade: e.target.value })}
@@ -539,7 +545,7 @@ export default function More() {
 
                 {/* Theme section */}
                 <div className="flex flex-col gap-3 pt-2 border-t border-white/5">
-                  <label className="text-[13px] font-medium text-ios-text-secondary px-1">Tema do app</label>
+                  <h3 className="text-[13px] font-medium text-ios-text-secondary px-1">Tema do app</h3>
 
                   {/* Background toggle */}
                   <div className="grid grid-cols-2 gap-2">
@@ -548,6 +554,7 @@ export default function More() {
                         key={bg}
                         type="button"
                         onClick={() => setTheme(themeAccent, bg)}
+                        aria-pressed={themeBg === bg}
                         className={cn(
                           "min-h-12 rounded-xl text-[15px] font-semibold border-2",
                           themeBg === bg ? "border-ios-gold" : "border-white/15"

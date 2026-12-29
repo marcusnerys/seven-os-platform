@@ -149,7 +149,15 @@ async function enviar(con: Conexao, acesso: string, a: Agendamento | null, event
   if (r.status === 409) r = await google(acesso, 'PATCH', `calendars/${cal}/events/${idFixo}`, evento);
   if (!r.ok) throw new Error(`Google ${r.status} ao criar: ${(await r.text()).slice(0, 200)}`);
   const criado = await r.json();
-  await rest(`beautyos_appointments?id=eq.${a.id}`, { method: 'PATCH', body: JSON.stringify({ google_evento_id: criado.id }) });
+  // Cancelado ou excluído enquanto o evento era criado: aquela chamada não achou
+  // o que apagar, então o evento sai por aqui.
+  const valeu = await rest(`beautyos_appointments?id=eq.${a.id}&status=neq.Cancelado&select=id`, {
+    method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ google_evento_id: criado.id }),
+  });
+  if (!valeu?.length) {
+    const d = await google(acesso, 'DELETE', `calendars/${cal}/events/${encodeURIComponent(criado.id)}`);
+    if (!d.ok && d.status !== 404 && d.status !== 410) throw new Error(`Google ${d.status} ao apagar`);
+  }
 }
 
 /** O evento do Google foi criado por este app para este agendamento? */

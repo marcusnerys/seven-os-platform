@@ -4,12 +4,12 @@ import { Avatar, Modal, Button, Input, Textarea, Cabecalho, BotaoIcone, CampoVal
 import { Dias } from '../components/agenda/Dias';
 import { GradeDoDia } from '../components/agenda/GradeDoDia';
 import { MensagemPronta, type Mensagem } from '../components/MensagemPronta';
-import { Plus, ChevronLeft, ChevronRight, ChevronDown, Download } from 'lucide-react';
+import { Plus, ChevronLeft, ChevronRight, ChevronDown, Download, MessageCircle } from 'lucide-react';
 import { cn, dataLocal, emMinutos, escapeICS, fimDoEventoICS, mostrarTelefone, reais } from '../lib/utils';
 import { diaPorExtenso, emHora, janelaDoDia } from '../lib/dia';
 import { somarDias, somarMeses } from '../lib/financeiro';
 import { useAgora } from '../hooks/useAgora';
-import { useStore, Appointment } from '../lib/store';
+import { useStore, JaConcluido, Appointment } from '../lib/store';
 import { getVertical } from '../lib/vertical';
 import { resolveMessage } from '../lib/whatsapp';
 import { podeUsar } from '../lib/permissoes';
@@ -375,7 +375,7 @@ export default function Agenda() {
                         setSelectedAppointment(null);
                         triggerAutomation('post_attendance', selectedAppointment);
                       } catch (err) {
-                        setToast({ message: "Erro ao concluir", type: 'error' });
+                        setToast({ message: err instanceof JaConcluido ? err.message : 'Erro ao concluir', type: 'error' });
                       } finally {
                         setConcluindo(false);
                       }
@@ -392,6 +392,14 @@ export default function Agenda() {
                     title="Exportar para Calendário"
                   >
                     <Download size={18} />
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    className={cn('min-h-14 py-1.5 px-4', selectedAppointment.status === 'Concluído' && 'flex-1')}
+                    aria-label="Mandar mensagem"
+                    onClick={() => { triggerAutomation('custom', selectedAppointment, true); setSelectedAppointment(null); }}
+                  >
+                    <MessageCircle size={18} />{selectedAppointment.status === 'Concluído' && ' Mandar mensagem'}
                   </Button>
                   {/* Concluído já virou receita: mudar o valor aqui não mudava o Financeiro. */}
                   {selectedAppointment.status !== 'Concluído' && <Button
@@ -553,7 +561,7 @@ export default function Agenda() {
                 <div className="flex flex-col gap-1">
                   <label className="text-[13px] font-medium text-ios-text-secondary px-1">Serviço</label>
                   <Input 
-                    placeholder={`Nome do ${vertical.serviceNoun.toLowerCase()}`} 
+                    placeholder="Nome" 
                     value={newAppt.service}
                     onChange={e => setNewAppt({ ...newAppt, service: e.target.value })}
                   />

@@ -3,7 +3,7 @@ import { Avatar, Modal, Button, Toast, BotaoIcone } from '../components/UI';
 import { Logo } from '../components/Logo';
 import { FitaDoDia } from '../components/agenda/FitaDoDia';
 import { MessageCircle, Bell, Camera, RotateCw, CalendarPlus, UserPlus, ArrowDownLeft, ArrowUpRight, ChevronRight } from 'lucide-react';
-import { resolveMessage, openWhatsApp } from '../lib/whatsapp';
+import { resolveMessage, openWhatsApp, linkWhatsApp } from '../lib/whatsapp';
 import { chaveAniversario, cn, dataLocal, ehAniversarioHoje, emMinutos, reais } from '../lib/utils';
 import { diaPorExtenso } from '../lib/dia';
 import { noPeriodo, periodo } from '../lib/financeiro';
@@ -152,7 +152,11 @@ export default function Dashboard() {
     a.date === tomorrowStr && (a.status === 'Confirmado' || a.status === 'Pendente')
   );
   const chaveLembrete = (a: Appointment) => `reminder_${a.id}_${tomorrowStr}`;
-  const porLembrar = tomorrowAppointments.filter(a => !jaMandou(chaveLembrete(a)));
+  const telefoneDe = (a: Appointment) => clients.find(c => c.id === a.clientId)?.phone || a.clientPhone || '';
+  // Quem não tem telefone nunca conta como lembrado.
+  const lembraveis = tomorrowAppointments.filter(a => linkWhatsApp(telefoneDe(a), ''));
+  const semTelefone = tomorrowAppointments.length - lembraveis.length;
+  const porLembrar = lembraveis.filter(a => !jaMandou(chaveLembrete(a)));
 
   const handleSendBirthday = (client: any) => {
     const template = automationTemplates.find(t => t.type === 'birthday' && t.isActive);
@@ -185,10 +189,7 @@ export default function Dashboard() {
     }
     const [appt] = porLembrar;
     if (!appt) return;
-    // Quem está sem telefone também sai da fila, para não travar os outros.
-    marcarMandado(chaveLembrete(appt));
     const client = clients.find(c => c.id === appt.clientId);
-    const phone = client?.phone || appt.clientPhone || '';
 
     const message = resolveMessage(template.message, {
       nome: client?.name || appt.clientName,
@@ -198,15 +199,12 @@ export default function Dashboard() {
       empresa: settings.studioName || 'Meu Negócio'
     });
 
-    if (!openWhatsApp(phone, message)) {
-      setLocalToast({ message: `${client?.name || appt.clientName || 'Esse agendamento'} não tem telefone válido.${porLembrar.length > 1 ? ' Toque de novo para o próximo.' : ''}`, type: 'error' });
-    }
+    if (openWhatsApp(telefoneDe(appt), message)) marcarMandado(chaveLembrete(appt));
   };
 
   const avisarSobre = (a: Appointment) => {
-    const telefone = clients.find(c => c.id === a.clientId)?.phone || a.clientPhone || '';
     const nome = nomeDe(a);
-    if (!openWhatsApp(telefone, `Olá, ${nome}! Confirmando seu horário: ${a.service} às ${a.time.slice(0, 5)}.`)) {
+    if (!openWhatsApp(telefoneDe(a), `Olá, ${nome}! Confirmando seu horário: ${a.service} às ${a.time.slice(0, 5)}.`)) {
       setLocalToast({ message: `${nome} não tem telefone válido.`, type: 'error' });
     }
   };
@@ -220,6 +218,9 @@ export default function Dashboard() {
     setActiveTab(tab);
     if (modal) setModalToOpen(modal);
   };
+
+  // Parcelas futuras já lançadas empurravam o gasto de hoje para fora da lista.
+  const ultimos = transactions.filter(x => x.date <= today).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5);
 
   const atalhos = [
     // Com o dia vazio, marcar já é o botão grande lá em cima.
@@ -263,7 +264,7 @@ export default function Dashboard() {
             <Avatar
               size="md"
               src={user?.user_metadata?.avatar_url || undefined}
-              fallback={(settings.studioName || user?.user_metadata?.full_name || 'U').charAt(0)}
+              fallback={settings.studioName || user?.user_metadata?.full_name || 'U'}
             />
             {papel === 'dono' && (
               <span className="absolute inset-0 bg-black/50 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
@@ -331,16 +332,16 @@ export default function Dashboard() {
             <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 py-3">
               <div className="min-w-0 flex-1 basis-[min-content]">
                 <p className="text-[16px] font-semibold text-ios-text-primary">Lembrar quem vem amanhã</p>
-                <p className="text-[14px] text-ios-text-secondary">{tomorrowAppointments.length === 1 ? '1 horário marcado' : `${tomorrowAppointments.length} horários marcados`}</p>
+                <p className="text-[14px] text-ios-text-secondary">{tomorrowAppointments.length === 1 ? '1 horário marcado' : `${tomorrowAppointments.length} horários marcados`}{semTelefone > 0 && `, ${semTelefone} sem telefone`}</p>
               </div>
               {porLembrar.length > 0 ? (
                 <Button variant="secondary" onClick={handleBulkReminders} className="min-h-11 px-4 text-[15px]">
-                  {tomorrowAppointments.length > 1
-                    ? `Lembrar ${tomorrowAppointments.length - porLembrar.length + 1} de ${tomorrowAppointments.length}`
+                  {lembraveis.length > 1
+                    ? `Lembrar ${lembraveis.length - porLembrar.length + 1} de ${lembraveis.length}`
                     : 'Lembrar'}
                 </Button>
-              ) : (
-                <p className="text-[15px] font-medium text-ios-text-secondary">{tomorrowAppointments.length > 1 ? 'Todos lembrados' : 'Já lembrado'}</p>
+              ) : lembraveis.length > 0 && (
+                <p className="text-[15px] font-medium text-ios-text-secondary">{lembraveis.length > 1 ? 'Todos lembrados' : 'Já lembrado'}</p>
               )}
             </div>
           )}
@@ -385,11 +386,11 @@ export default function Dashboard() {
       )}
 
       {/* Sem agenda, o que interessa no dia a dia é o último dinheiro que andou. */}
-      {veFinanceiro && !veAgenda && transactions.length > 0 && (
+      {veFinanceiro && !veAgenda && ultimos.length > 0 && (
         <section className="mt-6">
           <h2 className="text-[17px] font-semibold text-ios-text-primary pb-1">Últimos lançamentos</h2>
           <ul className="divide-y divide-ios-border">
-            {[...transactions].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5).map(t => (
+            {ultimos.map(t => (
               <li key={t.id} className="flex items-center justify-between gap-3 py-2.5">
                 <span className="min-w-0">
                   <span className="block text-[16px] text-ios-text-primary truncate">{t.description || t.category}</span>

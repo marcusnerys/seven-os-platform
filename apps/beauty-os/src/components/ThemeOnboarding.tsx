@@ -306,7 +306,7 @@ export function Onboarding() {
           {step === 'name' && (
             <motion.div key="name" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.12 }} className="flex flex-col gap-3">
               {/* Foto de perfil: aparece no app e na página pública de agendamento. */}
-              <label className="self-start flex items-center gap-4 cursor-pointer mb-2">
+              <label className="relative self-start flex items-center gap-4 cursor-pointer mb-2 rounded-2xl has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-4 has-[:focus-visible]:outline-destaque-texto">
                 <span
                   className="relative w-24 h-24 rounded-full overflow-hidden flex items-center justify-center border-2"
                   style={{ background: surface, borderColor: previa || avatarAtual ? selectedAccent : 'transparent' }}
@@ -318,13 +318,14 @@ export function Onboarding() {
                 <span className="text-[16px] font-semibold text-destaque-texto">
                   {previa || avatarAtual ? 'Trocar foto' : 'Adicionar foto'}
                 </span>
-                <input type="file" accept="image/*" className="hidden" onChange={e => { escolherFoto(e.target.files?.[0]); e.target.value = ''; }} />
+                <input type="file" accept="image/*" className="sr-only" onChange={e => { escolherFoto(e.target.files?.[0]); e.target.value = ''; }} />
               </label>
 
-              <label className="text-[13px] font-medium px-1" style={{ color: textSecondary }}>
+              <label htmlFor="nome-do-negocio" className="text-[13px] font-medium px-1" style={{ color: textSecondary }}>
                 {vertical.businessNameLabel}
               </label>
               <input
+                id="nome-do-negocio"
                 type="text"
                 maxLength={MAX_NAME_LENGTH}
                 value={businessName}
@@ -447,7 +448,7 @@ export function Onboarding() {
                     value={novoServico.duracao}
                     onChange={e => setNovoServico({ ...novoServico, duracao: Number(e.target.value) })}
                     aria-label="Duração"
-                    className="h-12 px-3 rounded-xl bg-ios-bg border border-ios-border text-ios-text-primary text-[16px] focus:outline-none"
+                    className="h-12 px-3 rounded-xl bg-ios-bg border border-ios-border text-ios-text-primary text-[16px] focus:outline-none focus:border-ios-gold/50"
                   >
                     {DURACOES.map(d => <option key={d} value={d}>{d} min</option>)}
                   </select>

@@ -55,7 +55,7 @@ export function AutomationService() {
           exit={{ opacity: 0 }}
           transition={{ duration: 0.2 }}
           aria-label="Aniversários de hoje"
-          className="absolute bottom-24 inset-x-4 z-[60] mx-auto max-w-[420px] rounded-2xl bg-ios-surface border border-white/12 shadow-xl p-4"
+          className="absolute bottom-full mb-3 inset-x-4 mx-auto max-w-[420px] rounded-2xl bg-ios-surface border border-white/12 shadow-xl p-4"
         >
           <p className="text-[17px] leading-[1.35] text-ios-text-primary">
             <b className="font-semibold">{fila[0].name}</b> faz aniversário hoje.

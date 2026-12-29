@@ -40,7 +40,8 @@ export function GradeDoDia({ horarios, ehHoje, passado, agora, nomeDe, aoAbrir, 
         const jaFoi = passado || (ehHoje && min <= agora);
         return (
           <div key={min} className="contents">
-            {cheia && (
+            {/* A etiqueta da hora atual cobriria o número logo ao lado. */}
+            {cheia && !(ehHoje && Math.abs(min - agora) < 12) && (
               <span
                 className="text-[12px] tabular-nums text-ios-text-secondary -mt-2 pr-2 text-right"
                 style={{ gridRow: `${i * 2 + 1} / span 2`, gridColumn: 1 }}

@@ -118,7 +118,7 @@ export function lerValorEmReais(texto: string): number | null {
   const decimal = t.match(/[.,](\d{1,2})$/);
   const parteInteira = decimal ? t.slice(0, -decimal[0].length) : t;
   // Separador de milhar só em grupos de três: "0,004" não é 4 reais.
-  if (!/^\d+$/.test(parteInteira) && !/^[1-9]\d{0,2}([.,]\d{3})+$/.test(parteInteira)) return null;
+  if (!/^\d+$/.test(parteInteira) && !/^[1-9]\d{0,2}([.,])\d{3}(\1\d{3})*$/.test(parteInteira)) return null;
   const inteiro = parteInteira.replace(/[.,]/g, '');
   const valor = Math.round(Number(`${inteiro}.${decimal ? decimal[1] : '0'}`) * 100) / 100;
   return Number.isFinite(valor) && valor >= 0.01 && valor <= VALOR_MAXIMO ? valor : null;

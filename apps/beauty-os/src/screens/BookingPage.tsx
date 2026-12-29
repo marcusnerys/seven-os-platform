@@ -333,7 +333,7 @@ export default function BookingPage() {
               <img src={studio.avatarUrl} alt={studio.studioName} className="w-8 h-8 shrink-0 rounded-full object-cover" />
             ) : (
               <div className="w-8 h-8 shrink-0 rounded-full flex items-center justify-center text-[13px] font-bold" style={{ background: colors.accent, color: colors.accentText }}>
-                {studio.studioName.charAt(0)}
+                {[...studio.studioName][0]}
               </div>
             )}
             <div>

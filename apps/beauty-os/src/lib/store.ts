@@ -189,6 +189,8 @@ interface AppStore {
   transactions: Transaction[];
   /** Falso até a primeira leitura: lista vazia não quer dizer Financeiro vazio. */
   transacoesLidas: boolean;
+  /** Primeira leitura de clientes, agenda e lançamentos. Enquanto não termina, lista vazia não quer dizer "nenhum". */
+  carga: 'lendo' | 'pronta' | 'falhou';
   services: Service[];
   notifications: Notification[];
   automationTemplates: AutomationTemplate[];
@@ -245,7 +247,8 @@ interface AppStore {
   updateAppointmentStatus: (id: string, status: AppointmentStatus) => Promise<void>;
   deleteAppointment: (id: string) => Promise<void>;
 
-  addTransaction: (transaction: Omit<Transaction, 'id'>) => Promise<void>;
+  /** Com `id` repetido devolve false: esse lançamento já existe. */
+  addTransaction: (transaction: Omit<Transaction, 'id'> & { id?: string }) => Promise<boolean>;
   deleteTransaction: (id: string) => Promise<void>;
 
   addNotification: (notification: Omit<Notification, 'id'>) => Promise<void>;
@@ -321,6 +324,9 @@ function clienteDoTelefone(clientes: Client[], telefone?: string, nome?: string)
   return mesmos.find(c => semAcento(c.name) === semAcento(nome ?? '')) ?? (mesmos.length === 1 ? mesmos[0] : undefined);
 }
 
+/** Outra pessoa da equipe concluiu este atendimento antes: nada foi lançado de novo. */
+export class JaConcluido extends Error {}
+
 export const useStore = create<AppStore>()(
   persist(
     (set, get) => {
@@ -337,7 +343,7 @@ export const useStore = create<AppStore>()(
       const empresaDe = (user: User) => get().empresaId ?? user.id;
 
       const VAZIO = {
-        clients: [], appointments: [], transactions: [], transacoesLidas: false,
+        clients: [], appointments: [], transactions: [], transacoesLidas: false, carga: 'lendo' as const,
         services: [], notifications: [], automationTemplates: [], automationLogs: null,
         // Janela ou cobrança pendente é de quem estava usando.
         modalToOpen: null, modalData: null, cobrancaPendente: null,
@@ -381,7 +387,7 @@ export const useStore = create<AppStore>()(
 
       // A carga inicial não era esperada por ninguém: falhando, a rejeição
       // sumia e a tela mostrava listas vazias como se não houvesse dados.
-      const carregar = (promessa: Promise<void>) =>
+      const carregar = (promessa: Promise<unknown>) =>
         promessa.catch(() => {
           set({ toast: { message: 'Não foi possível carregar tudo. Verifique a internet, feche e abra o app.', type: 'error' } });
         });
@@ -405,7 +411,6 @@ export const useStore = create<AppStore>()(
           // 15 minutos, mesmo depois de Ignorar ou de mandar os parabéns.
           beautyos_automation_logs: () => fetchAndSet('beautyos_automation_logs', empresaId, (rows: string[]) => setSeAtual({ automationLogs: rows }), (r) => r.id as string),
         };
-        Object.values(ler).forEach(l => void carregar(l()));
 
         // Relida quando o dono muda algo: com várias pessoas na equipe, a chave
         // PIX corrigida num aparelho precisa chegar à cobrança dos outros.
@@ -465,7 +470,18 @@ export const useStore = create<AppStore>()(
             setSeAtual({ settings: defaults, configLoaded: true });
           }
         });
-        void lerConfiguracoes();
+        // Com a internet lenta, a tela afirmava "Nenhum horário hoje" e "Nenhum
+        // cliente ainda" antes de os dados chegarem.
+        const { beautyos_clients, beautyos_appointments, beautyos_transactions, ...resto } = ler;
+        const lerEssenciais = async () => {
+          const lidas = await Promise.allSettled([beautyos_clients(), beautyos_appointments(), beautyos_transactions(), lerConfiguracoes()]);
+          if (lidas.every(l => l.status === 'fulfilled')) return setSeAtual({ carga: 'pronta' });
+          // Já havia dados na tela: fica com eles e só avisa.
+          if (get().carga === 'pronta') throw new Error('leitura incompleta');
+          setSeAtual({ carga: 'falhou' });
+        };
+        void carregar(lerEssenciais());
+        Object.values(resto).forEach(l => void carregar(l()));
 
         // Uma rajada de mudanças vira uma leitura só. Cada evento recarregava
         // a tabela inteira: importar 500 contatos eram 500 recargas da lista
@@ -493,6 +509,7 @@ export const useStore = create<AppStore>()(
         let conectou = false;
         canal.subscribe(status => {
           if (status !== 'SUBSCRIBED' || minha !== geracao) return;
+          if (get().carga === 'falhou') void lerEssenciais();
           if (conectou) Object.values(recarregar).forEach(l => { l().catch(() => {}); });
           conectou = true;
         });
@@ -529,6 +546,7 @@ export const useStore = create<AppStore>()(
           // Rede oscilando: mantém o que já sabia. Sem saber de qual empresa a
           // pessoa é, não abre nada (nem o questionário de dono) e tenta de novo.
           if (!empresaId) {
+            set({ carga: 'falhou' });
             if (tentativas++ < 5) setTimeout(() => { if (get().user?.id === user.id) void entrar(user); }, 3000 * tentativas);
             else set({ toast: { message: 'Não consegui carregar sua conta. Verifique a internet e abra o app de novo.', type: 'error' } });
             return;
@@ -589,6 +607,7 @@ export const useStore = create<AppStore>()(
         appointments: [],
         transactions: [],
         transacoesLidas: false,
+        carga: 'lendo',
         services: [],
         notifications: [],
         automationTemplates: [],
@@ -822,8 +841,10 @@ export const useStore = create<AppStore>()(
             if (updates.price !== undefined) payload.price = updates.price;
             if (updates.notes !== undefined) payload.notes = updates.notes;
 
-            const { error } = await supabase.from('beautyos_appointments').update(payload).eq('id', id).eq('empresa_id', empresaDe(user));
+            // Concluído já virou receita. O formulário podia estar aberto quando outra pessoa concluiu.
+            const { data, error } = await supabase.from('beautyos_appointments').update(payload).eq('id', id).eq('empresa_id', empresaDe(user)).neq('status', 'Concluído').select('id');
             if (error) throw error;
+            if (!data?.length) throw new Error('Este atendimento já foi concluído ou não existe mais.');
           } catch (error) {
             handleSupabaseError(error, OperationType.UPDATE, `beautyos_appointments/${id}`);
           }
@@ -859,14 +880,14 @@ export const useStore = create<AppStore>()(
 
         addTransaction: async (transaction) => {
           const user = get().user;
-          if (!user) return;
+          if (!user) return false;
           try {
             // A lista muda aqui, sem esperar o realtime: nesse intervalo o botão
             // do dízimo voltava ativo com o valor antigo e gravava em dobro.
             // O id nasce no aparelho porque quem só tem a Agenda lança receita
             // mas não pode ler de volta.
             const nova: Transaction = {
-              id: novoUUID(),
+              id: transaction.id ?? novoUUID(),
               amount: Math.round(transaction.amount * 100) / 100,
               type: transaction.type,
               category: transaction.category,
@@ -874,10 +895,13 @@ export const useStore = create<AppStore>()(
               description: transaction.description,
             };
             const { error } = await supabase.from('beautyos_transactions').insert({ ...nova, empresa_id: empresaDe(user) });
+            if (error?.code === '23505' && transaction.id) return false;
             if (error) throw error;
             set(s => ({ transactions: s.transactions.some(x => x.id === nova.id) ? s.transactions : [...s.transactions, nova] }));
+            return true;
           } catch (error) {
             handleSupabaseError(error, OperationType.CREATE, 'beautyos_transactions');
+            return false;
           }
         },
 
@@ -947,6 +971,15 @@ export const useStore = create<AppStore>()(
           concluindo.add(id);
 
           try {
+            // A tela pode estar atrasada: alguém da equipe concluiu em outro aparelho.
+            const { data: noBanco, error: erroDaLeitura } = await supabase.from('beautyos_appointments')
+              .select('status').eq('id', id).eq('empresa_id', empresaDe(user)).maybeSingle();
+            if (erroDaLeitura) throw erroDaLeitura;
+            if (noBanco?.status === 'Concluído') {
+              set(s => ({ appointments: s.appointments.map(a => (a.id === id ? { ...a, status: 'Concluído' as const } : a)) }));
+              throw new JaConcluido('Este atendimento já tinha sido concluído.');
+            }
+
             // A receita entra ANTES de marcar como concluído. Na ordem inversa,
             // uma falha aqui deixava o atendimento "Concluído" sem o dinheiro
             // lançado — e o botão de concluir some depois disso, então não havia
@@ -956,21 +989,26 @@ export const useStore = create<AppStore>()(
             // outra vez: ela tinha entrado e só o passo seguinte falhara.
             const descricao = `Conclusão: ${appointment.service} - ${appointment.clientName || 'Cliente'}`;
             if (!receitaLancada.has(id) && !receitaJaLancada(appointment, descricao, get().transactions, get().appointments, receitaLancada)) {
-              await addTransaction({
+              // O id do atendimento é o da receita: a segunda conclusão, de outro
+              // aparelho ou depois de reabrir o app, é recusada pelo banco.
+              const entrou = await addTransaction({
+                id,
                 amount: appointment.price,
                 type: 'revenue',
                 category: 'Serviço',
                 date: appointment.date,
                 description: descricao,
               });
-              receitaLancada.add(id);
+              if (entrou) receitaLancada.add(id);
             }
 
             // O cadastro vem antes do status pelo mesmo motivo da receita:
             // concluído, o botão some e não há como refazer.
             const client = get().clients.find(c => c.id === appointment.clientId)
               ?? clienteDoTelefone(get().clients, appointment.clientPhone, appointment.clientName);
-            if (client && !clienteSomado.has(id)) {
+            // Só soma a visita quando a receita entrou nesta sessão: se ela já
+            // existia, a visita também já foi contada.
+            if (client && receitaLancada.has(id) && !clienteSomado.has(id)) {
                 const visitas = (client.visits || 0) + 1;
                 const gasto = (client.spent || 0) + appointment.price;
 

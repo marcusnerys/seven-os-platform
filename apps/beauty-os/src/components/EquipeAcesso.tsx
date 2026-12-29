@@ -132,7 +132,7 @@ export function EntrarComCodigo({ codigoInicial = '', aoEntrar }: { codigoInicia
           <span className="block mt-1 text-[12px] text-ios-text-secondary">O que você configurou na sua conta (nome, PIX, mensagens) é trocado pelo negócio de quem convidou.</span>
         </p>
       )}
-      {erro && <p className="text-[13px] text-perigo">{erro}</p>}
+      {erro && <p role="alert" className="text-[13px] text-perigo">{erro}</p>}
       <button
         onClick={aceitar}
         disabled={!previa || ocupado}
@@ -306,7 +306,7 @@ export function EquipeAcesso() {
       </section>
 
       {novo && (
-        <Modal isOpen onClose={() => setNovo(null)} title="Convidar pessoa">
+        <Modal isOpen onClose={() => setNovo(null)} title="Convidar pessoa" alterado={!!novo.nome || novo.areas.length > 0}>
           <div className="flex flex-col gap-4">
             <label className="flex flex-col gap-1.5 text-[13px] text-ios-text-secondary">
               Nome (opcional, só para você reconhecer)
@@ -344,7 +344,7 @@ export function EquipeAcesso() {
       )}
 
       {editando && (
-        <Modal isOpen onClose={() => setEditando(null)} title={`Acesso de ${editando.nome || editando.email || 'pessoa'}`}>
+        <Modal isOpen onClose={() => setEditando(null)} title={`Acesso de ${editando.nome || editando.email || 'pessoa'}`} alterado={[...editando.areas].sort().join() !== [...(membros.find(m => m.user_id === editando.user_id)?.areas ?? [])].sort().join()}>
           <div className="flex flex-col gap-4">
             <EscolherAreas areas={editando.areas} aoMudar={a => setEditando({ ...editando, areas: a })} />
             <button onClick={salvarAreas} disabled={ocupado} className="min-h-12 py-1.5 rounded-2xl bg-ios-gold text-sobre-destaque text-[15px] font-bold disabled:opacity-40">Salvar</button>

@@ -134,7 +134,7 @@ export function useVoiceAssistant() {
     const SO_COM_AGENDA = ['create_appointment', 'cancel_appointment', 'create_client', 'update_client_notes',
       'update_client_vip', 'create_service', 'search_client', 'send_whatsapp', 'list_inactive_clients', 'delete_client', 'charge_pix'];
     if (!getVertical(store.settings.businessType).hasScheduling && SO_COM_AGENDA.includes(result.action)) {
-      return { mensagem: 'No controle de finanças pessoais não há agenda nem clientes. Posso registrar gastos, receitas ou mostrar o resumo do mês.', pergunta: false };
+      return falhar('No controle de finanças pessoais não há agenda nem clientes. Posso registrar gastos, receitas ou mostrar o resumo do mês.');
     }
     // Conta compartilhada: o banco já recusaria, mas a resposta seria um erro
     // genérico. Aqui a pessoa fica sabendo o porquê.
@@ -156,6 +156,13 @@ export function useVoiceAssistant() {
       if (!item) return { cliente: null, aviso: perguntar(`Não encontrei ${nome} no cadastro. Pode repetir o nome?`) };
       return { cliente: item, aviso: null };
     };
+
+    // "Dia 31" num mês de 30 chega como 31/11. Ignorar a data cancelava o
+    // horário de outro dia; trocar por hoje lançava no dia errado.
+    const USA_DATA = ['create_appointment', 'cancel_appointment', 'create_revenue', 'create_expense', 'delete_transaction'];
+    if (data.date && !dataValida(data.date) && USA_DATA.includes(result.action)) {
+      return perguntar('Essa data não existe. Pode repetir com o dia certo?');
+    }
 
     switch (result.action) {
       case 'create_appointment': {
@@ -223,7 +230,7 @@ export function useVoiceAssistant() {
           a.date >= hoje
         );
 
-        if (candidatos.length === 0) return aviso ?? informar(`Não encontrei agendamento em aberto de ${clientName}.`);
+        if (candidatos.length === 0) return aviso ?? falhar(`Não encontrei agendamento em aberto de ${clientName}.`);
         if (candidatos.length > 1) {
           return perguntar(`${clientName} tem ${candidatos.length} agendamentos em aberto. Qual a data e o horário do que devo cancelar?`);
         }
@@ -236,6 +243,13 @@ export function useVoiceAssistant() {
         const { name, phone } = data;
         if (!name) return perguntar('Qual é o nome da pessoa?');
         const telefone = digitosTelefoneBR(phone || '').length >= 10 ? formatarTelefoneBR(phone) : '';
+        // "Cadastrar Ana Lima" e depois "Ana Lima, 11 98888-7777": completa o
+        // cadastro que ficou sem telefone em vez de criar outro.
+        const semFone = telefone ? store.clients.filter(c => semAcento(c.name) === semAcento(name) && !digitosTelefoneBR(c.phone)) : [];
+        if (semFone.length === 1) {
+          await store.updateClient(semFone[0].id, { phone: telefone });
+          return informar(`Telefone de ${semFone[0].name} completado.`);
+        }
         // Repetir o comando criava a mesma pessoa duas vezes.
         const jaExiste = store.clients.some(c => semAcento(c.name) === semAcento(name) &&
           (!telefone || digitosTelefoneBR(c.phone) === digitosTelefoneBR(telefone)));
@@ -286,7 +300,7 @@ export function useVoiceAssistant() {
           return perguntar(`Qual é o preço de ${name}?`);
         }
         if (store.services.some(s => semAcento(s.name) === semAcento(name))) {
-          return informar(`Já existe um serviço chamado ${name}.`);
+          return falhar(`Já existe um serviço chamado ${name}.`);
         }
         await store.addService({
           name,
@@ -399,7 +413,7 @@ export function useVoiceAssistant() {
           palavras.every(p => semAcento(`${t.description} ${t.category}`).includes(p)) &&
           (!dataValida(date) || t.date === date)
         );
-        if (candidatos.length === 0) return informar('Não encontrei esse lançamento no financeiro.');
+        if (candidatos.length === 0) return falhar('Não encontrei esse lançamento no financeiro.');
         if (candidatos.length > 1) {
           return perguntar(`Encontrei ${candidatos.length} lançamentos assim. Diga a data ou a descrição para eu achar o certo.`);
         }

@@ -97,7 +97,7 @@ export default function NewPassword() {
               </div>
             </div>
 
-            {erro && <p className="text-[14px] text-perigo px-1">{erro}</p>}
+            {erro && <p role="alert" className="text-[14px] text-perigo px-1">{erro}</p>}
 
             <Button type="submit" loading={salvando} className="w-full min-h-14 py-1.5 mt-2" disabled={!senha || !confirmacao}>
               Salvar nova senha

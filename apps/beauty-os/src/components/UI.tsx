@@ -189,7 +189,12 @@ export function PWAInstallPrompt() {
   );
 }
 
-export function Modal({ isOpen, onClose, title, children, footer }: { isOpen: boolean, onClose: () => void, title: string, children: React.ReactNode, footer?: React.ReactNode }) {
+// Janelas abertas, a de cima por último: Esc e Tab são só dela.
+const janelas: object[] = [];
+const FOCAVEIS = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
+
+/** `alterado`: quando a tela sabe se há algo por salvar (escolha por botão, formulário já gravado), vale no lugar do que foi digitado. */
+export function Modal({ isOpen, onClose, title, children, footer, alterado }: { isOpen: boolean, onClose: () => void, title: string, children: React.ReactNode, footer?: React.ReactNode, alterado?: boolean }) {
   // O hook precisa vir antes do early return, senão a ordem dos hooks muda
   // entre renders e o React quebra.
   const fecharRef = React.useRef(onClose);
@@ -197,12 +202,43 @@ export function Modal({ isOpen, onClose, title, children, footer }: { isOpen: bo
   // Depois de digitar algo, tocar fora ou Esc não fecha: perdia o formulário
   // inteiro num toque errado. O X e o Cancelar continuam fechando.
   const mexeu = React.useRef(false);
+  const alteradoRef = React.useRef(alterado);
+  alteradoRef.current = alterado;
+  const protegido = () => alteradoRef.current ?? mexeu.current;
+  const caixa = React.useRef<HTMLDivElement>(null);
+  // Lido no render: depois dele, um campo com autoFocus já tomou o foco.
+  const origem = React.useRef<Element | null>(null);
+  if (!isOpen) origem.current = null;
+  else origem.current ??= document.activeElement;
   React.useEffect(() => {
     mexeu.current = false;
     if (!isOpen) return;
-    const tecla = (e: KeyboardEvent) => { if (e.key === 'Escape' && !mexeu.current) fecharRef.current(); };
+    const eu = {};
+    const voltarPara = origem.current;
+    janelas.push(eu);
+    if (!caixa.current?.contains(document.activeElement)) caixa.current?.focus({ preventScroll: true });
+    const tecla = (e: KeyboardEvent) => {
+      if (janelas[janelas.length - 1] !== eu) return;
+      if (e.key === 'Escape' && !protegido()) fecharRef.current();
+      if (e.key !== 'Tab' || !caixa.current) return;
+      const itens = [...caixa.current.querySelectorAll<HTMLElement>(FOCAVEIS)].filter(i => i.offsetParent);
+      const aqui = document.activeElement;
+      const [primeiro] = itens;
+      const ultimo = itens[itens.length - 1];
+      const fora = !caixa.current.contains(aqui);
+      if (e.shiftKey ? fora || aqui === primeiro || aqui === caixa.current : fora || aqui === ultimo) {
+        e.preventDefault();
+        (e.shiftKey ? ultimo : primeiro)?.focus();
+      }
+    };
     window.addEventListener('keydown', tecla);
-    return () => window.removeEventListener('keydown', tecla);
+    return () => {
+      window.removeEventListener('keydown', tecla);
+      janelas.splice(janelas.indexOf(eu), 1);
+      // Só devolve o foco se ninguém o pegou (outra janela pode ter aberto no lugar).
+      const aqui = document.activeElement;
+      if ((aqui === document.body || caixa.current?.contains(aqui)) && voltarPara instanceof HTMLElement) voltarPara.focus({ preventScroll: true });
+    };
   }, [isOpen]);
   if (!isOpen) return null;
 
@@ -213,9 +249,11 @@ export function Modal({ isOpen, onClose, title, children, footer }: { isOpen: bo
       exit={{ opacity: 0 }}
       transition={{ duration: 0.18 }}
       className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center bg-black/70 p-0 sm:p-4"
-      onClick={() => { if (!mexeu.current) onClose(); }}
+      onClick={() => { if (!protegido()) onClose(); }}
     >
       <motion.div
+        ref={caixa}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-label={title}
@@ -223,7 +261,7 @@ export function Modal({ isOpen, onClose, title, children, footer }: { isOpen: bo
         animate={{ y: 0 }}
         exit={{ y: 48 }}
         transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-        className="bg-ios-surface w-full max-w-[460px] rounded-t-[24px] sm:rounded-[24px] overflow-hidden flex flex-col max-h-[95dvh] relative"
+        className="outline-none bg-ios-surface w-full max-w-[460px] rounded-t-[24px] sm:rounded-[24px] overflow-hidden flex flex-col max-h-[95dvh] relative"
         onClick={e => e.stopPropagation()}
         onChangeCapture={() => { mexeu.current = true; }}
       >

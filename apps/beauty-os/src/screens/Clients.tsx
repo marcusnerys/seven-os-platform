@@ -303,7 +303,7 @@ export default function Clients() {
           {filteredClients.length === 0 && (
             clients.length === 0 ? (
               <div className="py-8 flex flex-col items-start gap-4">
-                <p className="text-[17px] leading-[1.41] text-ios-text-primary max-w-[34ch]">{nenhum} {cliente} ainda. Traga os contatos do celular ou toque no + para cadastrar {fem ? 'a primeira' : 'o primeiro'}.</p>
+                <p className="text-[17px] leading-[1.41] text-ios-text-primary max-w-[34ch]">{nenhum} {cliente} ainda.{podeEditar && ` Traga os contatos do celular ou toque no + para cadastrar ${fem ? 'a primeira' : 'o primeiro'}.`}</p>
                 {podeEditar && <Button onClick={() => setIsImportarOpen(true)}><Contact size={18} /> Trazer da agenda do celular</Button>}
               </div>
             ) : (

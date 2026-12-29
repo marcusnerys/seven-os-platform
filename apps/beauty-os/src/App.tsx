@@ -22,7 +22,7 @@ import { PainelImportacao } from './components/PainelImportacao';
 import { SincronizarFinanceiro } from './components/financeiro/SincronizarFinanceiro';
 import { avisoDaVoltaDoGoogle } from './components/GoogleAgenda';
 import { useStore } from './lib/store';
-import { Toast, PWAInstallPrompt } from './components/UI';
+import { Button, Toast, PWAInstallPrompt } from './components/UI';
 import DevTools from './screens/DevTools';
 import { Onboarding, applyTheme } from './components/ThemeOnboarding';
 import { getVertical } from './lib/vertical';
@@ -48,6 +48,7 @@ export default function App() {
   const themeBg = useStore(state => state.themeBg);
   const hasOnboarded = useStore(state => state.hasOnboarded);
   const configLoaded = useStore(state => state.configLoaded);
+  const carga = useStore(state => state.carga);
   const isRecoveringPassword = useStore(state => state.isRecoveringPassword);
   const settings = useStore(state => state.settings);
   const cobrancaPendente = useStore(state => state.cobrancaPendente);
@@ -132,6 +133,18 @@ export default function App() {
                 >
                   <Login />
                 </motion.div>
+              ) : carga !== 'pronta' && activeTab !== 'more' ? (
+                <div key="carga" className="h-full flex flex-col items-start justify-center gap-4 px-8 max-w-xl mx-auto">
+                  {carga === 'lendo' ? (
+                    <div role="status" aria-label="Carregando seus dados" className="self-center w-8 h-8 border-2 border-ios-gold/20 border-t-ios-gold rounded-full animate-spin" />
+                  ) : (
+                    <>
+                      <p className="text-[20px] leading-[1.3] font-semibold text-ios-text-primary">Não consegui carregar seus dados</p>
+                      <p className="text-[16px] leading-[1.45] text-ios-text-secondary">Nada foi perdido. Verifique a internet e tente de novo.</p>
+                      <Button onClick={() => window.location.reload()}>Tentar de novo</Button>
+                    </>
+                  )}
+                </div>
               ) : (
                 <motion.div
                   key={activeTab}
@@ -153,7 +166,8 @@ export default function App() {
           </main>
 
           {user && (
-            <div className="z-50 shrink-0">
+            <div className="relative z-50 shrink-0">
+              <AutomationService />
               {/* No fluxo, acima da barra: flutuando, ele cobria o botão de marcar. */}
               <PWAInstallPrompt />
               <BottomNav activeTab={activeTab} onTabChange={setActiveTab} />
@@ -161,7 +175,6 @@ export default function App() {
           )}
         </div>
 
-        {user && <AutomationService />}
         {user && <VoiceAssistant />}
         {user && cobrancaPendente && (
           <CobrarPix cliente={cobrancaPendente.cliente} valorInicial={cobrancaPendente.valor} aoFechar={() => setCobrancaPendente(null)} />

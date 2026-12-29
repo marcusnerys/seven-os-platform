@@ -152,13 +152,14 @@ function extractDate(line: string, fallbackISO: string): { iso: string; rest: st
   return { iso: fallbackISO, rest: line };
 }
 
-function detectType(line: string, signedNegative: boolean): 'revenue' | 'expense' {
+/** `depois`: o que vem colado ao valor. A letra no fim da linha pode ser do saldo, não do lançamento. */
+function detectType(line: string, signedNegative: boolean, depois = ''): 'revenue' | 'expense' {
   if (signedNegative) return 'expense';
   // "Cartão de crédito" é gasto, apesar da palavra.
   const lower = line.toLowerCase().replace(/cart[aã]o de cr[eé]dito/g, 'cartão');
   // Muitos bancos marcam o sentido com C ou D depois do valor.
-  const marca = lower.match(/\d[.,]\d{2}\s*([cd])(?![a-zà-ú])/);
-  if (marca) return marca[1] === 'c' ? 'revenue' : 'expense';
+  const marca = depois.match(/^\s*([cd])(?![a-zà-ú/])/i);
+  if (marca) return marca[1].toLowerCase() === 'c' ? 'revenue' : 'expense';
   if (REVENUE_HINTS.some(h => lower.includes(h))) return 'revenue';
   if (EXPENSE_HINTS.some(h => lower.includes(h))) return 'expense';
   return 'expense';
@@ -216,7 +217,7 @@ export function parseStatementText(text: string, todayISO: string): ParsedTransa
 
     if (!description) continue;
 
-    const type = detectType(line, isNegative);
+    const type = detectType(line, isNegative, depois);
 
     transactions.push({
       date: iso,

@@ -169,7 +169,7 @@ export default function Automation() {
             <div className="flex flex-col gap-2">
                 <textarea
                   aria-label={`Texto de ${template.title}`}
-                  className="w-full bg-white/6 border border-white/10 rounded-xl p-4 text-[16px] text-ios-text-primary min-h-[120px] focus:outline-none focus:border-ios-gold/30 transition-colors leading-relaxed"
+                  className="w-full bg-white/6 border border-white/10 rounded-xl p-4 text-[16px] text-ios-text-primary min-h-[138px] field-sizing-content focus:outline-none focus:border-ios-gold/30 transition-colors leading-relaxed"
                   value={rascunhos[template.id] ?? template.message}
                   onChange={(e) => {
                     // Rascunho local. Antes a edição ia direto para o estado
@@ -207,6 +207,7 @@ export default function Automation() {
         <div className="mt-2">
           <button
             onClick={() => setCampaignOpen(v => !v)}
+            aria-expanded={campaignOpen}
             className="card-immersive w-full flex items-center justify-between p-4 active:opacity-80"
           >
             <div className="flex items-center gap-3">
@@ -242,6 +243,7 @@ export default function Automation() {
                             <button
                               key={seg.id}
                               onClick={() => setCampaignSegment(seg.id as any)}
+                              aria-pressed={campaignSegment === seg.id}
                               className={cn(
                                 "flex items-center min-h-12 px-3 py-2 rounded-xl border text-left",
                                 campaignSegment === seg.id
@@ -257,12 +259,10 @@ export default function Automation() {
 
                       {/* Message */}
                       <div className="flex flex-col gap-2">
-                        <div className="flex items-center justify-between px-1">
-                          <span className="text-[13px] font-medium text-ios-text-secondary">Mensagem</span>
-                                </div>
+                        <p className="text-[13px] leading-[1.45] text-ios-text-secondary px-1">Mensagem. Aqui valem {'{{nome}}, {{empresa}} e {{saudacao}}'}.</p>
                         <textarea
                           aria-label="Mensagem da campanha"
-                          className="w-full bg-white/6 border border-white/10 rounded-xl p-4 text-[16px] text-ios-text-primary min-h-[100px] focus:outline-none focus:border-ios-gold/30 transition-colors leading-relaxed"
+                          className="w-full bg-white/6 border border-white/10 rounded-xl p-4 text-[16px] text-ios-text-primary min-h-[100px] field-sizing-content focus:outline-none focus:border-ios-gold/30 transition-colors leading-relaxed"
                           value={campaignMessage}
                           onChange={e => setCampaignMessage(e.target.value)}
                         />

@@ -160,7 +160,7 @@ export function contatosNovos(contatos: ContatoImportado[], clientes: ClienteExi
     // como brasileiro, "+1 415 555 0100" virava (14) 15555-0100 e o WhatsApp
     // ia para um estranho.
     const internacional = ehInternacional(c.telefone);
-    const digitos = internacional ? c.telefone.replace(/\D/g, '') : digitosTelefoneBR(c.telefone);
+    const digitos = internacional ? c.telefone.replace(/\D/g, '').replace(/^0+/, '') : digitosTelefoneBR(c.telefone);
     if (digitos ? telefones.has(digitos) : nomes.has(semAcento(nome))) continue;
     // Cliente cadastrado à mão sem telefone e o mesmo nome chegando com
     // telefone: é a mesma pessoa, não um segundo cadastro.

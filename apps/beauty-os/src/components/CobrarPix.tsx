@@ -54,7 +54,7 @@ export function CobrarPix({ cliente, valorInicial, aoFechar }: {
     <Modal isOpen onClose={aoFechar} title={`Cobrar ${cliente.name.split(' ')[0]}`}>
       <div className="flex flex-col gap-4">
         <p className="text-[13px] text-ios-text-secondary">
-          <b style={{ color: EQUIPE.cobranca.cor }}>{EQUIPE.cobranca.nome}</b>, da cobrança, monta o PIX copia e cola com a sua chave.
+          <b className="text-ios-text-primary">{EQUIPE.cobranca.nome}</b>, da cobrança, monta o PIX copia e cola com a sua chave.
         </p>
         {!configurado ? (
           <p className="text-[14px] text-ios-text-primary p-4 rounded-2xl bg-ios-bg border border-ios-border">
