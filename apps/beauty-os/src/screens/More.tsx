@@ -54,7 +54,9 @@ export default function More() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const services = useStore(state => state.services);
   const addService = useStore(state => state.addService);
+  const updateService = useStore(state => state.updateService);
   const deleteService = useStore(state => state.deleteService);
+  const configLoaded = useStore(state => state.configLoaded);
   const settings = useStore(state => state.settings);
   const updateSettings = useStore(state => state.updateSettings);
   const papel = useStore(state => state.papel);
@@ -115,7 +117,9 @@ export default function More() {
 
   // Preço como texto: com número, campo vazio virava 0 e o serviço era
   // salvo a R$ 0 sem aviso — e a reserva online passava a gravar R$ 0.
-  const [newService, setNewService] = useState({ name: '', price: '', duration: 60 });
+  const servicoVazio = { id: '', name: '', price: '', duration: 60 };
+  const [newService, setNewService] = useState(servicoVazio);
+  const nomeDoServicoRef = useRef<HTMLInputElement>(null);
   const [editSettings, setEditSettings] = useState(settings);
 
   // Só ao abrir o modal. Com [settings] como dependência, qualquer
@@ -124,7 +128,7 @@ export default function More() {
   useEffect(() => {
     if (isSettingsOpen) setEditSettings(settings);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isSettingsOpen]);
+  }, [isSettingsOpen, configLoaded]);
   
   const handleLogout = async () => {
     try {
@@ -150,6 +154,15 @@ export default function More() {
   };
 
   const handleSaveSettings = async () => {
+    if (!configLoaded) {
+      setToast({ message: 'Ainda estou lendo suas configurações. Tente de novo em instantes.', type: 'error' });
+      return;
+    }
+    const nome = editSettings.studioName.trim();
+    if (!nome) {
+      setToast({ message: vertical.hasScheduling ? 'Dê um nome ao negócio: ele aparece nas mensagens e na reserva.' : 'Escreva um nome.', type: 'error' });
+      return;
+    }
     // A chave vai salva já no formato do PIX (CPF sem pontos, celular com +55,
     // e-mail minúsculo). Salvar uma inválida deixava a cobrança dizendo para
     // "cadastrar a chave" sem explicar o que estava errado.
@@ -161,7 +174,7 @@ export default function More() {
     }
     setLoadingAction('save-settings');
     try {
-      await updateSettings({ ...editSettings, pixChave: chave || undefined });
+      await updateSettings({ ...editSettings, studioName: nome, pixChave: chave || undefined });
       setIsSettingsOpen(false);
       setToast({ message: "Configurações salvas com sucesso", type: 'success' });
     } catch (err) {
@@ -178,7 +191,7 @@ export default function More() {
       setToast({ message: 'Dê um nome ao serviço.', type: 'error' });
       return;
     }
-    if (services.some(s => s.name.trim().toLowerCase() === newService.name.trim().toLowerCase())) {
+    if (services.some(s => s.id !== newService.id && s.name.trim().toLowerCase() === newService.name.trim().toLowerCase())) {
       // A reserva pública acha o serviço pelo nome; dois iguais com preços
       // diferentes gravariam o errado (o banco também recusa, migration 0016).
       setToast({ message: 'Já existe um serviço com esse nome.', type: 'error' });
@@ -189,17 +202,18 @@ export default function More() {
       setToast({ message: 'Informe um preço válido (pode ser zero).', type: 'error' });
       return;
     }
+    if (newService.duration <= 0) {
+      setToast({ message: 'A duração precisa ser maior que zero.', type: 'error' });
+      return;
+    }
     setLoadingAction('add-service');
     try {
-      await addService({
-        name: newService.name.trim(),
-        price: preco,
-        duration: newService.duration > 0 ? newService.duration : 60,
-      });
-      setNewService({ name: '', price: '', duration: 60 });
-      setToast({ message: "Serviço adicionado", type: 'success' });
+      const dados = { name: newService.name.trim(), price: preco, duration: newService.duration || 60 };
+      await (newService.id ? updateService(newService.id, dados) : addService(dados));
+      setNewService(servicoVazio);
+      setToast({ message: newService.id ? 'Serviço atualizado' : 'Serviço adicionado', type: 'success' });
     } catch (err) {
-      setToast({ message: "Erro ao adicionar serviço", type: 'error' });
+      setToast({ message: 'Não foi possível salvar o serviço. Tente de novo.', type: 'error' });
     } finally {
       setLoadingAction(null);
     }
@@ -334,13 +348,14 @@ export default function More() {
         {isServicesOpen && (
           <Modal 
             isOpen={isServicesOpen} 
-            onClose={() => setIsServicesOpen(false)} 
+            onClose={() => { setIsServicesOpen(false); setNewService(servicoVazio); }} 
             title={vertical.serviceNounPlural}
           >
             <div className="flex flex-col gap-6">
               <div>
                 <div className="flex flex-col gap-3">
-                  <input 
+                  <input
+                    ref={nomeDoServicoRef}
                     placeholder="Nome do serviço"
                     aria-label="Nome do serviço"
                     className="bg-white/5 border border-white/10 rounded-xl px-4 py-3 focus:outline-none"
@@ -369,10 +384,14 @@ export default function More() {
                       onChange={e => setNewService({ ...newService, duration: parseInt(e.target.value) })}
                     />
                   </div>
-                  <Button onClick={handleAddService} loading={loadingAction === 'add-service'} className="min-h-14 py-1.5">
-                    <PlusIcon size={18} />
-                    Adicionar
-                  </Button>
+                  <div className="flex gap-3">
+                    {newService.id && (
+                      <Button variant="secondary" onClick={() => setNewService(servicoVazio)} disabled={loadingAction === 'add-service'} className="flex-1 min-h-14 py-1.5">Cancelar</Button>
+                    )}
+                    <Button onClick={handleAddService} loading={loadingAction === 'add-service'} className="flex-1 min-h-14 py-1.5">
+                      {newService.id ? 'Salvar' : <><PlusIcon size={18} /> Adicionar</>}
+                    </Button>
+                  </div>
                 </div>
               </div>
 
@@ -381,15 +400,24 @@ export default function More() {
                 <div className="flex flex-col divide-y divide-ios-border">
                   {services.map(s => (
                     <div key={s.id} className="py-2.5 flex items-center justify-between gap-3">
-                      <div className="min-w-0">
-                        <p className="text-[16px] font-semibold leading-[1.25] break-words" style={{ color: textPrimary }}>{s.name}</p>
-                        <p className="text-[14px] text-ios-text-secondary">{reais(s.price)} · {s.duration} min</p>
-                      </div>
+                      <button
+                        type="button"
+                        aria-label={`Editar ${s.name}`}
+                        onClick={() => {
+                          setNewService({ id: s.id, name: s.name, price: s.price.toFixed(2).replace('.', ','), duration: s.duration });
+                          nomeDoServicoRef.current?.focus();
+                        }}
+                        className="min-w-0 flex-1 text-left active:opacity-70"
+                      >
+                        <span className="block text-[16px] font-semibold leading-[1.25] break-words" style={{ color: textPrimary }}>{s.name}</span>
+                        <span className="block text-[14px] text-ios-text-secondary">{reais(s.price)} · {s.duration} min</span>
+                      </button>
                       <button
                         onClick={async () => {
                           if (!confirm(`Excluir o serviço "${s.name}"?`)) return;
                           try {
                             await deleteService(s.id);
+                            if (newService.id === s.id) setNewService(servicoVazio);
                             setToast({ message: 'Serviço excluído', type: 'success' });
                           } catch {
                             setToast({ message: 'Não foi possível excluir. Tente de novo.', type: 'error' });
@@ -455,23 +483,6 @@ export default function More() {
                       value={editSettings.location}
                       onChange={e => setEditSettings({ ...editSettings, location: e.target.value })}
                     />
-                  </div>
-                </div>
-
-                <div className="flex flex-col gap-1">
-                  <label className="text-[13px] font-medium text-ios-text-secondary px-1">Moeda / Região</label>
-                  <div className="relative">
-                    <Globe className="absolute left-4 top-1/2 -translate-y-1/2 text-ios-text-secondary opacity-40" size={16} />
-                    <select
-                      className="w-full rounded-xl pl-11 pr-4 py-3 focus:outline-none appearance-none"
-                      style={{ color: textPrimary, background: inputBg, border: `1px solid ${inputBorder}` }}
-                      value={editSettings.currency}
-                      onChange={e => setEditSettings({ ...editSettings, currency: e.target.value })}
-                    >
-                      <option value="BRL" className="bg-ios-surface text-ios-text-primary">Real Brasileiro (BRL)</option>
-                      <option value="USD" className="bg-ios-surface text-ios-text-primary">Dólar Americano (USD)</option>
-                      <option value="EUR" className="bg-ios-surface text-ios-text-primary">Euro (EUR)</option>
-                    </select>
                   </div>
                 </div>
 

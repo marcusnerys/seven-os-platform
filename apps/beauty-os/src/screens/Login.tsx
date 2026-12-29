@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Button, Input } from '../components/UI';
 import { Logo } from '../components/Logo';
@@ -10,15 +10,38 @@ import { conviteGuardado } from '../lib/permissoes';
 const linkDeVolta = () => `${window.location.origin}/${conviteGuardado() ? `?convite=${conviteGuardado()}` : ''}`;
 import { Eye, EyeOff } from 'lucide-react';
 
+/** Falha que não tem a ver com o que foi digitado: internet ou excesso de tentativas. */
+const erroDeServico = (error: { status?: number; code?: string; name?: string }): string | null =>
+  error.status === 429 || /^over_.*_rate_limit$/.test(error.code ?? '')
+    ? 'Muitas tentativas seguidas. Espere alguns minutos e tente de novo.'
+    : !error.status || error.name === 'AuthRetryableFetchError'
+      ? 'Sem conexão com o servidor. Verifique a internet e tente de novo.'
+      : null;
+
+const LINK_VENCIDO = 'Este link venceu ou já foi usado. Entre com e-mail e senha ou peça outro em Esqueceu a senha.';
+
 export default function Login() {
   const [loading, setLoading] = useState(false);
   const [mode, setMode] = useState<'email' | 'register' | 'forgot'>('email');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
+  const [error, setError] = useState(() => (/error_code=/.test(window.location.hash + window.location.search) ? LINK_VENCIDO : ''));
   const [success, setSuccess] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [needsConfirmation, setNeedsConfirmation] = useState(false);
+
+  // O aviso do link vencido vale uma vez: recarregar a página não o repete.
+  useEffect(() => {
+    if (error === LINK_VENCIDO) window.history.replaceState(null, '', window.location.pathname);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const trocarModo = (novo: typeof mode) => {
+    setMode(novo);
+    setError('');
+    setSuccess('');
+    setNeedsConfirmation(false);
+  };
 
   const handleEmailLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -34,14 +57,10 @@ export default function Login() {
       if (error.code === 'email_not_confirmed' || error.message.toLowerCase().includes('not confirmed')) {
         setNeedsConfirmation(true);
         setError('Sua conta ainda não foi confirmada. Procure o e-mail que enviamos (veja também o spam).');
-      } else if (error.status === 429 || error.code === 'over_request_rate_limit') {
-        setError('Muitas tentativas seguidas. Espere alguns minutos e tente de novo.');
-      } else if (!error.status || error.name === 'AuthRetryableFetchError') {
+      } else {
         // Sem conexão caía em "senha incorreta", e a pessoa ia redefinir uma
         // senha que estava certa.
-        setError('Sem conexão com o servidor. Verifique a internet e tente de novo.');
-      } else {
-        setError('E-mail ou senha incorretos.');
+        setError(erroDeServico(error) ?? 'E-mail ou senha incorretos.');
       }
     }
     setLoading(false);
@@ -56,7 +75,7 @@ export default function Login() {
       options: { emailRedirectTo: linkDeVolta() },
     });
     if (error) {
-      setError('Não foi possível reenviar agora. Tente de novo em alguns minutos.');
+      setError(erroDeServico(error) ?? 'Não foi possível reenviar agora. Tente de novo em alguns minutos.');
     } else {
       setNeedsConfirmation(false);
       setSuccess(`Reenviamos o link de confirmação para ${email}.`);
@@ -79,7 +98,7 @@ export default function Login() {
     });
 
     if (error) {
-      setError(error.message.includes('already registered') ? 'Este e-mail já está em uso.' : 'Erro ao criar conta. Tente novamente.');
+      setError(error.message.includes('already registered') ? 'Este e-mail já está em uso.' : erroDeServico(error) ?? 'Não foi possível criar a conta. Confira o e-mail e tente de novo.');
     } else if (data.user && data.user.identities?.length === 0) {
       // O Supabase responde sucesso com identities vazio quando o e-mail já
       // está cadastrado, para não revelar quais endereços existem. Sem tratar
@@ -103,7 +122,7 @@ export default function Login() {
       redirectTo: `${window.location.origin}/`,
     });
     if (error) {
-      setError('Erro ao enviar e-mail. Verifique o endereço.');
+      setError(erroDeServico(error) ?? 'Não foi possível enviar. Confira o e-mail.');
     } else {
       setSuccess('E-mail de recuperação enviado!');
     }
@@ -187,7 +206,7 @@ export default function Login() {
                   {mode === 'email' && (
                     <button 
                       type="button"
-                      onClick={() => setMode('forgot')}
+                      onClick={() => trocarModo('forgot')}
                       className="min-h-11 self-start text-[15px] text-ios-text-secondary font-medium"
                     >
                       Esqueceu a senha?
@@ -201,7 +220,7 @@ export default function Login() {
             {mode === 'email' ? 'Ainda não tem conta?' : mode === 'register' ? 'Já tem conta?' : 'Lembrou a senha?'}{' '}
             <button
               type="button"
-              onClick={() => { setMode(mode === 'email' ? 'register' : 'email'); setError(''); setSuccess(''); setNeedsConfirmation(false); }}
+              onClick={() => trocarModo(mode === 'email' ? 'register' : 'email')}
               className="min-h-11 px-1 text-ios-gold font-semibold"
             >
               {mode === 'email' ? 'Criar conta' : 'Entrar'}

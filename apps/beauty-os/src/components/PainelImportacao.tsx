@@ -196,6 +196,7 @@ function LinhaImportacao({ item, aoRemover, aoLerOffline }: { item: Importacao; 
             {item.status === 'pronto' && `${item.transacoes.length} lançamento${item.transacoes.length === 1 ? '' : 's'} para revisar`}
             {item.status === 'erro' && item.erro}
           </p>
+          {item.status === 'pronto' && item.erro && <p className="text-[12px] text-perigo">{item.erro}</p>}
         </div>
         {(item.status === 'erro' || item.status === 'pronto') && (
           <button onClick={aoRemover} aria-label={`Remover ${item.arquivo}`} className="w-9 h-9 rounded-full flex items-center justify-center text-ios-text-secondary shrink-0">

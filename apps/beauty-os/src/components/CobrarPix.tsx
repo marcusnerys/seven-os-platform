@@ -23,6 +23,7 @@ export function CobrarPix({ cliente, valorInicial, aoFechar }: {
 }) {
   const settings = useStore(state => state.settings);
   const setToast = useStore(state => state.setToast);
+  const ehDono = useStore(state => state.papel === 'dono');
   const [valor, setValor] = React.useState(valorInicial ? valorInicial.toFixed(2).replace('.', ',') : '');
 
   const chave = settings.pixChave ?? '';
@@ -57,7 +58,9 @@ export function CobrarPix({ cliente, valorInicial, aoFechar }: {
         </p>
         {!configurado ? (
           <p className="text-[14px] text-ios-text-primary p-4 rounded-2xl bg-ios-bg border border-ios-border">
-            Cadastre sua chave PIX em <b>Mais → Configurações</b> para cobrar por aqui.
+            {ehDono
+              ? <>Cadastre sua chave PIX em <b>Mais → Configurações</b> para cobrar por aqui.</>
+              : <>Peça ao dono do negócio para cadastrar a chave PIX em <b>Mais → Configurações</b>.</>}
           </p>
         ) : (
           <>

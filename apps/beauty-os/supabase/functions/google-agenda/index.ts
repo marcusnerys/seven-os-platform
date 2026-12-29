@@ -112,6 +112,8 @@ function eventoDo(a: Agendamento, cliente: string) {
   };
 }
 
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
 /** Leva um agendamento ao Google: cria, atualiza ou apaga o evento. */
 async function enviar(con: Conexao, acesso: string, a: Agendamento | null, eventoAntigo: string | null) {
   const cal = encodeURIComponent(con.calendario_id);
@@ -140,7 +142,11 @@ async function enviar(con: Conexao, acesso: string, a: Agendamento | null, event
     // Apagado à mão no Google: cria de novo.
     if (r.status !== 404 && r.status !== 410) throw new Error(`Google ${r.status} ao atualizar`);
   }
-  const r = await google(acesso, 'POST', `calendars/${cal}/events`, evento);
+  // Id fixo por agendamento: criar e editar em seguida dispara duas chamadas
+  // juntas, e cada uma criava o seu evento. A segunda recebe 409 e atualiza.
+  const idFixo = a.id.replace(/-/g, '');
+  let r = await google(acesso, 'POST', `calendars/${cal}/events`, { ...evento, id: idFixo });
+  if (r.status === 409) r = await google(acesso, 'PATCH', `calendars/${cal}/events/${idFixo}`, evento);
   if (!r.ok) throw new Error(`Google ${r.status} ao criar: ${(await r.text()).slice(0, 200)}`);
   const criado = await r.json();
   await rest(`beautyos_appointments?id=eq.${a.id}`, { method: 'PATCH', body: JSON.stringify({ google_evento_id: criado.id }) });
@@ -200,7 +206,8 @@ Deno.serve(async (req: Request) => {
       // Vem do gatilho do banco. Não confia no corpo: relê o agendamento.
       if (!configurado) return json({ ok: true, ignorado: 'não configurado' });
       const { id, empresa_id, apagado, evento } = await req.json();
-      if (typeof id !== 'string' || typeof empresa_id !== 'string') return json({ error: 'corpo inválido' }, 400);
+      // Rota pública e os dois vão para o endereço da consulta: só uuid passa.
+      if (!UUID.test(String(id)) || !UUID.test(String(empresa_id))) return json({ error: 'corpo inválido' }, 400);
       const con = await conexaoDe(empresa_id);
       if (!con) return json({ ok: true, ignorado: 'sem conexão' });
       // A rota é pública (o gatilho não manda token). Por isso o corpo não

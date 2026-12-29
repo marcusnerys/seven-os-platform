@@ -239,6 +239,8 @@ export default function Agenda() {
       'VERSION:2.0',
       'PRODID:-//Leshanot OS//Agenda//PT',
       'BEGIN:VEVENT',
+      `UID:${appt.id}@leshanot-os`,
+      `DTSTAMP:${new Date().toISOString().replace(/[-:]|\.\d{3}/g, '')}`,
       `DTSTART:${dtStart}`,
       `DTEND:${dtEnd}`,
       `SUMMARY:${escapeICS(appt.service)} - ${escapeICS(clientName)}`,
@@ -490,6 +492,7 @@ export default function Agenda() {
           <Modal 
             isOpen={isAddModalOpen} 
             onClose={() => {
+              if (isSubmitting) return;
               setIsAddModalOpen(false);
               setEditingAppointment(null);
               // Sem limpar, "Adicionar" abria com os dados do agendamento
@@ -507,7 +510,7 @@ export default function Agenda() {
             title={editingAppointment ? "Editar horário" : "Marcar horário"}
             footer={
               <div className="grid grid-cols-2 gap-3">
-                <Button variant="secondary" onClick={() => {
+                <Button variant="secondary" disabled={isSubmitting} onClick={() => {
                   setIsAddModalOpen(false);
                   setEditingAppointment(null);
                   setNewAppt({

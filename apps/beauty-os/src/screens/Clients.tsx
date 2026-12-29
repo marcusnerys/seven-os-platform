@@ -43,6 +43,12 @@ export default function Clients() {
       }
       setIsAddModalOpen(true);
       setModalToOpen(null);
+    } else if (!modalToOpen && modalData?.busca) {
+      // Busca pedida ao assistente de voz.
+      setSearch(modalData.busca);
+      setFilterType('all');
+      setSelectedTag(null);
+      setModalToOpen(null);
     }
   }, [modalToOpen, modalData, setModalToOpen]);
   
@@ -475,6 +481,8 @@ export default function Clients() {
           <Modal 
             isOpen={isAddModalOpen} 
             onClose={() => {
+              // Fechar no meio da gravação escondia o erro e perdia o que foi digitado.
+              if (isSubmitting) return;
               setIsAddModalOpen(false);
               setEditingClient(null);
               setNewClient({ name: '', phone: '', email: '', tags: '', birthDate: '' });
@@ -482,7 +490,7 @@ export default function Clients() {
             title={editingClient ? `Editar ${vertical.clientNoun}` : `${fem ? 'Nova' : 'Novo'} ${vertical.clientNoun}`}
             footer={
               <div className="grid grid-cols-2 gap-3">
-                <Button variant="secondary" onClick={() => {
+                <Button variant="secondary" disabled={isSubmitting} onClick={() => {
                   setIsAddModalOpen(false);
                   setEditingClient(null);
                   setNewClient({ name: '', phone: '', email: '', tags: '', birthDate: '' });

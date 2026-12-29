@@ -220,6 +220,7 @@ export default function BookingPage() {
           horario_invalido: 'Horário inválido. Escolha um dos horários da lista.',
           data_invalida: 'Escolha uma data dentro dos próximos dias.',
           nome_invalido: 'Informe seu nome para reservar.',
+          telefone_invalido: 'Confira o telefone: ele está longo demais.',
         };
         setToast({ message: recados[falha] ?? 'Não foi possível concluir a reserva. Tente novamente.', type: 'error' });
         // Volta para a escolha de horário: insistir no mesmo slot ocupado

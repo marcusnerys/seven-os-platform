@@ -192,7 +192,8 @@ interface AppStore {
   services: Service[];
   notifications: Notification[];
   automationTemplates: AutomationTemplate[];
-  automationLogs: string[];
+  /** null até a primeira leitura: sem isso, o aviso já tratado voltava ao abrir o app. */
+  automationLogs: string[] | null;
   settings: Settings;
   modalToOpen: 'appointment' | 'client' | 'revenue' | 'expense' | null;
   modalData: any | null;
@@ -337,7 +338,9 @@ export const useStore = create<AppStore>()(
 
       const VAZIO = {
         clients: [], appointments: [], transactions: [], transacoesLidas: false,
-        services: [], notifications: [], automationTemplates: [], automationLogs: [],
+        services: [], notifications: [], automationTemplates: [], automationLogs: null,
+        // Janela ou cobrança pendente é de quem estava usando.
+        modalToOpen: null, modalData: null, cobrancaPendente: null,
         settings: { studioName: 'Meu Negócio', location: 'São Paulo, BR', currency: 'BRL', businessType: 'generic' as BusinessType },
       };
 
@@ -406,7 +409,8 @@ export const useStore = create<AppStore>()(
 
         // Relida quando o dono muda algo: com várias pessoas na equipe, a chave
         // PIX corrigida num aparelho precisa chegar à cobrança dos outros.
-        const lerConfiguracoes = () => supabase.from('beautyos_settings').select('*').eq('empresa_id', empresaId).maybeSingle().then(({ data, error }) => {
+        let falhasDeConfig = 0;
+        const lerConfiguracoes = (): PromiseLike<void> => supabase.from('beautyos_settings').select('*').eq('empresa_id', empresaId).maybeSingle().then(({ data, error }) => {
           // Sem olhar o `error`, qualquer falha de leitura (rede oscilando, token
           // renovando) era lida como "não existe linha" e o negócio voltava a se
           // chamar "Meu Negócio" no vertical genérico. Pior: se a pessoa
@@ -414,6 +418,11 @@ export const useStore = create<AppStore>()(
           // esse nome falso por cima do real. Na falha, mantém o que já está.
           if (error) {
             console.error('Falha ao ler as configurações:', error.message);
+            // Sem a primeira leitura não dá para salvar nada em Mais: insiste.
+            if (!get().configLoaded && minha === geracao) {
+              if (falhasDeConfig++ < 5) setTimeout(() => { if (minha === geracao) void lerConfiguracoes(); }, 3000 * falhasDeConfig);
+              else set({ toast: { message: 'Não consegui ler suas configurações. Verifique a internet e abra o app de novo.', type: 'error' } });
+            }
             return;
           }
           if (data) {
@@ -563,6 +572,11 @@ export const useStore = create<AppStore>()(
             hasOnboarded: false,
             hasChosenTheme: false,
             configLoaded: false,
+            // Quem entra em seguida começa no início e com o tema padrão.
+            activeTab: 'dashboard',
+            isVoiceActive: false,
+            themeAccent: '#D4AF37',
+            themeBg: 'dark',
           });
         }
       });
@@ -578,7 +592,7 @@ export const useStore = create<AppStore>()(
         services: [],
         notifications: [],
         automationTemplates: [],
-        automationLogs: [],
+        automationLogs: null,
         settings: {
           studioName: 'Meu Negócio',
           location: 'São Paulo, BR',
@@ -679,6 +693,7 @@ export const useStore = create<AppStore>()(
           try {
             const { error } = await supabase.from('beautyos_clients').update(toSnakeCaseClient(updates)).eq('id', id).eq('empresa_id', empresaDe(user));
             if (error) throw error;
+            set(s => ({ clients: porNome(s.clients.map(c => (c.id === id ? { ...c, ...updates } : c))) }));
           } catch (error) {
             handleSupabaseError(error, OperationType.UPDATE, `beautyos_clients/${id}`);
           }
@@ -1053,6 +1068,7 @@ export const useStore = create<AppStore>()(
           try {
             const { error } = await supabase.from('beautyos_services').update(updates).eq('id', id).eq('empresa_id', empresaDe(user));
             if (error) throw error;
+            set(s => ({ services: s.services.map(x => (x.id === id ? { ...x, ...updates } : x)) }));
           } catch (error) {
             handleSupabaseError(error, OperationType.UPDATE, `beautyos_services/${id}`);
           }
@@ -1096,7 +1112,7 @@ export const useStore = create<AppStore>()(
           try {
             const { error } = await supabase.from('beautyos_automation_logs').upsert({ id: logKey, empresa_id: empresaDe(user), sent_at: new Date().toISOString() });
             if (error) throw error;
-            set(s => ({ automationLogs: s.automationLogs.includes(logKey) ? s.automationLogs : [...s.automationLogs, logKey] }));
+            set(s => (s.automationLogs && !s.automationLogs.includes(logKey) ? { automationLogs: [...s.automationLogs, logKey] } : s));
           } catch (error) {
             handleSupabaseError(error, OperationType.WRITE, `beautyos_automation_logs/${logKey}`);
           }
@@ -1154,8 +1170,11 @@ export const useStore = create<AppStore>()(
         },
 
         updateSettings: async (updates) => {
-          const { user, settings } = get();
+          const { user, settings, configLoaded } = get();
           if (!user) return;
+          // Antes da primeira leitura, `settings` é só o padrão: gravar daqui
+          // apagava nome, PIX e tipo do negócio que estavam no banco.
+          if (!configLoaded) throw new Error('Configurações ainda não lidas');
           const newSettings = { ...settings, ...updates };
 
           // Aplica localmente antes de sincronizar: se a gravação falhar, a

@@ -243,3 +243,6 @@ export function novoUUID(): string {
   const h = Array.from(b, x => x.toString(16).padStart(2, '0')).join('');
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
 }
+
+/** Registro de "parabéns já tratado", por pessoa: um por dia fazia os demais da fila sumirem. */
+export const chaveAniversario = (clienteId: string, dia: string) => `birthday_${dia}_${clienteId}`;

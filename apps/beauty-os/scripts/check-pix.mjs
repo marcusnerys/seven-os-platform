@@ -27,6 +27,7 @@ const chaves = {
   '529.982.247-25': ['52998224725', 'cpf'],
   '52998224725': ['52998224725', 'cpf'],
   '11.222.333/0001-81': ['11222333000181', 'cnpj'],
+  '12.ABC.345/01DE-35': ['12ABC34501DE35', 'cnpj'],
   // Celular sem +55 tem 11 dígitos como o CPF: com dígito de CPF errado, é celular.
   '11999998888': ['+5511999998888', 'telefone'],
   '(11) 99999-8888': ['+5511999998888', 'telefone'],
@@ -38,7 +39,7 @@ const chaves = {
 for (const [digitada, [chave, tipo]] of Object.entries(chaves)) {
   assert.deepStrictEqual(analisarChavePix(digitada), { chave, tipo }, digitada);
 }
-for (const invalida of ['', '00000000000', '12345678901234', 'ana@', 'abc', '119999']) {
+for (const invalida of ['', '00000000000', '12345678901234', 'ana@', 'abc', '119999', '12.ABC.345/01DE-36']) {
   assert.ok(!chavePixValida(invalida), `inválida: ${invalida}`);
 }
 assert.ok(codigoPix({ chave: '529.982.247-25', nome: 'X', cidade: 'Y', valor: 10 }).includes('011152998224725'), 'CPF sem pontuação no código');

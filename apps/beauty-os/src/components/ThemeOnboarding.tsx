@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useStore, TAMANHO_MAXIMO_FOTO, ERRO_FORMATO_FOTO } from '../lib/store';
 import { Check, ArrowLeft, Camera, X } from 'lucide-react';
@@ -95,8 +95,13 @@ export function Onboarding() {
   const [businessName, setBusinessName] = useState(
     settings.studioName && settings.studioName !== 'Meu Negócio' ? settings.studioName : ''
   );
-  const [selectedAccent, setSelectedAccent] = useState(ACCENT_COLORS[0].value);
-  const [selectedBg, setSelectedBg] = useState<'dark' | 'light'>('dark');
+  // Refazer a configuração parte do que já está escolhido: começar do padrão
+  // trocava o tema de quem só queria mudar o nome.
+  const themeAccent = useStore(state => state.themeAccent);
+  const themeBg = useStore(state => state.themeBg);
+  const [refazendo] = useState(() => useStore.getState().hasChosenTheme);
+  const [selectedAccent, setSelectedAccent] = useState(themeAccent);
+  const [selectedBg, setSelectedBg] = useState<'dark' | 'light'>(themeBg);
   const [saving, setSaving] = useState(false);
   // Foto escolhida no passo do nome. Sobe junto com o nome e o tipo, quando
   // o perfil é salvo, e não de novo se a pessoa voltar e avançar.
@@ -174,7 +179,22 @@ export function Onboarding() {
     return true;
   };
 
+  // O segundo toque de um toque duplo caía no passo seguinte.
+  const ultimoToque = useRef(0);
+  const toqueRepetido = () => {
+    const agora = Date.now();
+    const repetido = agora - ultimoToque.current < 400;
+    ultimoToque.current = agora;
+    return repetido;
+  };
+
+  const cancelar = () => {
+    applyTheme(themeAccent, themeBg);
+    setHasOnboarded(true);
+  };
+
   const avancar = async () => {
+    if (toqueRepetido()) return;
     if (step === 'color') {
       setSaving(true);
       const ok = await salvarPerfil();
@@ -185,6 +205,7 @@ export function Onboarding() {
   };
 
   const handleFinish = async () => {
+    if (toqueRepetido()) return;
     setSaving(true);
     try {
       if (step === 'color' && !(await salvarPerfil())) return;
@@ -409,7 +430,7 @@ export function Onboarding() {
                 <input
                   value={novoServico.nome}
                   onChange={e => setNovoServico({ ...novoServico, nome: e.target.value })}
-                  placeholder={`Nome (ex.: ${businessType === 'beauty' ? 'Corte' : 'Consulta'})`}
+                  placeholder={`Nome (ex.: ${businessType === 'beauty' ? 'Corte' : businessType === 'auto' ? 'Troca de óleo' : 'Consulta'})`}
                   aria-label={`Nome do ${vertical.serviceNoun.toLowerCase()}`}
                   className="h-12 px-4 rounded-xl bg-ios-bg border border-ios-border text-ios-text-primary text-[16px] placeholder:text-ios-text-secondary focus:outline-none focus:border-ios-gold/50"
                 />
@@ -506,15 +527,15 @@ export function Onboarding() {
           </button>
         )}
 
-        {stepIndex > 0 && (
-          <button
-            onClick={() => setStepIndex(stepIndex - 1)}
-            className="w-full min-h-10 py-1.5 text-[13px] font-medium flex items-center justify-center gap-1.5"
-            style={{ color: textSecondary }}
-          >
-            <ArrowLeft size={14} /> Voltar
-          </button>
-        )}
+        {/* O lugar fica reservado no primeiro passo: sem isso o Próximo muda de posição. */}
+        <button
+          type="button"
+          onClick={stepIndex > 0 ? () => { if (!toqueRepetido()) setStepIndex(stepIndex - 1); } : cancelar}
+          className={cn('w-full min-h-11 py-1.5 text-[15px] font-medium flex items-center justify-center gap-1.5', stepIndex === 0 && !refazendo && 'invisible')}
+          style={{ color: textSecondary }}
+        >
+          {stepIndex > 0 ? <><ArrowLeft size={16} /> Voltar</> : 'Cancelar'}
+        </button>
       </div>
     </motion.div>
   );

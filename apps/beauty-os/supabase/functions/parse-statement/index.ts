@@ -122,7 +122,7 @@ async function lerComGemini(
   partes: unknown[],
   aoProgredir: (encontradas: number) => void,
   tentativas: string[],
-): Promise<Transacao[]> {
+): Promise<{ transacoes: Transacao[]; cortado: boolean }> {
   const inicio = Date.now();
   let ultimoErro = 'A leitura com IA está ocupada agora. Tente de novo em alguns minutos.';
 
@@ -166,6 +166,7 @@ async function lerComGemini(
         let pendente = '';
         let texto = '';
         let contadas = 0;
+        let cortado = false;
         for (;;) {
           const { value, done } = await leitor.read();
           if (done) break;
@@ -176,6 +177,7 @@ async function lerComGemini(
             if (!evento.startsWith('data:')) continue;
             try {
               const dado = JSON.parse(evento.slice(5));
+              if (dado?.candidates?.[0]?.finishReason === 'MAX_TOKENS') cortado = true;
               for (const parte of dado?.candidates?.[0]?.content?.parts ?? []) {
                 if (typeof parte?.text === 'string' && !parte.thought) texto += parte.text;
               }
@@ -191,7 +193,7 @@ async function lerComGemini(
         const transacoes = lerTexto(texto);
         tentativas.push(`${modelo.nome} ok ${Date.now() - t0}ms`);
         if (!transacoes.length) console.error('Resposta sem transações:', texto.slice(0, 500));
-        return transacoes;
+        return { transacoes, cortado };
       } catch (erro) {
         tentativas.push(`${modelo.nome} ${sinal.aborted ? 'prazo' : 'rede'} ${Date.now() - t0}ms`);
         console.error('Falha ao chamar o Gemini:', erro);
@@ -200,6 +202,9 @@ async function lerComGemini(
   }
   throw new Error(ultimoErro);
 }
+
+// A resposta tem tamanho máximo: um extrato de muitos meses entrava pela metade, sem aviso.
+const AVISO_CORTADO = 'O extrato é longo e a leitura parou antes do fim. Envie o restante em outro arquivo.';
 
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') {
@@ -275,7 +280,7 @@ Responda só com linhas, uma transação por linha, cada linha um array JSON:
     if (!segundoPlano) {
       const tentativas: string[] = [];
       try {
-        const transactions = await lerComGemini(GEMINI_API_KEY, partes, () => {}, tentativas);
+        const { transacoes: transactions } = await lerComGemini(GEMINI_API_KEY, partes, () => {}, tentativas);
         return json({ transactions });
       } catch (erro) {
         return json({ error: (erro as Error).message }, 503);
@@ -308,13 +313,13 @@ Responda só com linhas, uma transação por linha, cada linha um array JSON:
     let ultimoAviso = 0;
     const ler = (async () => {
       try {
-        const transacoes = await lerComGemini(GEMINI_API_KEY, partes, encontradas => {
+        const { transacoes, cortado } = await lerComGemini(GEMINI_API_KEY, partes, encontradas => {
           if (Date.now() - ultimoAviso < INTERVALO_PROGRESSO_MS) return;
           ultimoAviso = Date.now();
           atualizar({ encontradas });
         }, tentativas);
         await atualizar(transacoes.length
-          ? { status: 'pronto', transacoes, encontradas: transacoes.length, erro: null }
+          ? { status: 'pronto', transacoes, encontradas: transacoes.length, erro: cortado ? AVISO_CORTADO : null }
           : { status: 'erro', erro: 'Nenhuma transação encontrada. Tente uma foto mais nítida.' });
       } catch (erro) {
         await atualizar({ status: 'erro', erro: (erro as Error).message || 'Erro ao ler o extrato.' });

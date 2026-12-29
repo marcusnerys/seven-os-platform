@@ -101,6 +101,8 @@ export default function Automation() {
     try {
       await updateTemplate(id, { message });
       setRascunhos(r => {
+        // Continuou escrevendo enquanto salvava: o texto novo fica.
+        if (r[id] !== undefined && r[id] !== message) return r;
         const { [id]: _salvo, ...resto } = r;
         return resto;
       });

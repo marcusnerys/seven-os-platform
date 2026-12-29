@@ -50,6 +50,8 @@ export default function Financial() {
     setModalToOpen(null);
   }, [modalToOpen, modalData, setModalToOpen]);
 
+  const [avisosDaLeitura, setAvisosDaLeitura] = useState<string[]>([]);
+
   // A leitura roda em segundo plano (src/lib/importacoes.ts). Quando a
   // pessoa toca em "Revisar", os lançamentos de todos os arquivos prontos
   // chegam aqui numa lista só.
@@ -78,6 +80,7 @@ export default function Financial() {
       });
     }
     setIdsEmRevisao(prontos.map(i => i.id));
+    setAvisosDaLeitura([...new Set(prontos.flatMap(i => (i.erro ? [i.erro] : [])))]);
     setParsedTxs(marcadas);
     setShowImportPreview(true);
     // Só ao tocar em Revisar: um lançamento novo não pode refazer a revisão aberta.
@@ -389,6 +392,7 @@ export default function Financial() {
                 <p className="text-[14px] text-ios-text-secondary mt-0.5">
                   {parsedTxs.filter(t => t.selected).length} de {parsedTxs.length} vão entrar
                 </p>
+                {avisosDaLeitura.map(aviso => <p key={aviso} role="alert" className="text-[14px] text-perigo mt-1">{aviso}</p>)}
               </div>
               <button onClick={fecharRevisao} disabled={isImporting} aria-label="Fechar" className="w-11 h-11 -mr-2 flex items-center justify-center rounded-full text-ios-text-secondary disabled:opacity-40">
                 <X size={20} />
@@ -447,11 +451,11 @@ export default function Financial() {
         {isAddModalOpen && (
           <Modal
             isOpen={isAddModalOpen}
-            onClose={() => setIsAddModalOpen(false)}
+            onClose={() => { if (!isSubmitting) setIsAddModalOpen(false); }}
             title={newTx.type === 'revenue' ? 'Lançar entrada' : 'Lançar saída'}
             footer={
               <div className="grid grid-cols-2 gap-3">
-                <Button variant="secondary" onClick={() => setIsAddModalOpen(false)}>
+                <Button variant="secondary" disabled={isSubmitting} onClick={() => setIsAddModalOpen(false)}>
                   Cancelar
                 </Button>
                 <Button

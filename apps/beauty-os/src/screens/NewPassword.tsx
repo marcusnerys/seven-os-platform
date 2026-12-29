@@ -41,7 +41,8 @@ export default function NewPassword() {
 
     if (error) {
       setErro(
-        error.message.toLowerCase().includes('expired') || error.message.toLowerCase().includes('invalid')
+        error.code === 'same_password' ? 'Essa já é a sua senha atual. Escolha outra.'
+        : error.message.toLowerCase().includes('expired') || error.message.toLowerCase().includes('invalid')
           ? 'Este link expirou. Peça um novo em "Esqueceu a senha?".'
           : 'Não foi possível salvar a senha. Tente novamente.'
       );

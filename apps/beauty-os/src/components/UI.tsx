@@ -194,9 +194,13 @@ export function Modal({ isOpen, onClose, title, children, footer }: { isOpen: bo
   // entre renders e o React quebra.
   const fecharRef = React.useRef(onClose);
   fecharRef.current = onClose;
+  // Depois de digitar algo, tocar fora ou Esc não fecha: perdia o formulário
+  // inteiro num toque errado. O X e o Cancelar continuam fechando.
+  const mexeu = React.useRef(false);
   React.useEffect(() => {
+    mexeu.current = false;
     if (!isOpen) return;
-    const tecla = (e: KeyboardEvent) => { if (e.key === 'Escape') fecharRef.current(); };
+    const tecla = (e: KeyboardEvent) => { if (e.key === 'Escape' && !mexeu.current) fecharRef.current(); };
     window.addEventListener('keydown', tecla);
     return () => window.removeEventListener('keydown', tecla);
   }, [isOpen]);
@@ -209,7 +213,7 @@ export function Modal({ isOpen, onClose, title, children, footer }: { isOpen: bo
       exit={{ opacity: 0 }}
       transition={{ duration: 0.18 }}
       className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center bg-black/70 p-0 sm:p-4"
-      onClick={onClose}
+      onClick={() => { if (!mexeu.current) onClose(); }}
     >
       <motion.div
         role="dialog"
@@ -221,6 +225,7 @@ export function Modal({ isOpen, onClose, title, children, footer }: { isOpen: bo
         transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
         className="bg-ios-surface w-full max-w-[460px] rounded-t-[24px] sm:rounded-[24px] overflow-hidden flex flex-col max-h-[95dvh] relative"
         onClick={e => e.stopPropagation()}
+        onChangeCapture={() => { mexeu.current = true; }}
       >
         <div className="pl-5 pr-2 py-2 min-h-16 flex items-center justify-between gap-3 z-10 shrink-0">
           <h2 className="text-[20px] font-bold text-ios-text-primary leading-[1.20] min-w-0">{title}</h2>

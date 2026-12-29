@@ -85,8 +85,9 @@ function somarDias(iso: string, dias: number): string {
  */
 function acharValor(rest: string): { texto: string; inicio: number } | null {
   const padroes = [
-    /\d{1,3}(?:\.\d{3})+,\d{2}/,
-    /\d+,\d{2}/,
+    // Numa expressão só: vale o primeiro da linha. Separadas, o saldo do fim
+    // ("COMPRA 30,00  1.234,56") ganhava do valor da compra.
+    /\d{1,3}(?:\.\d{3})+,\d{2}|\d+,\d{2}/,
     // Milhar sem centavos ("R$ 1.500"). Precisa vir antes do inteiro
     // simples, senão aquele casa só o "1" e descarta o ".500".
     /\d{1,3}(?:\.\d{3})+(?!\d)/,
@@ -153,18 +154,23 @@ function extractDate(line: string, fallbackISO: string): { iso: string; rest: st
 
 function detectType(line: string, signedNegative: boolean): 'revenue' | 'expense' {
   if (signedNegative) return 'expense';
-  const lower = line.toLowerCase();
+  // "Cartão de crédito" é gasto, apesar da palavra.
+  const lower = line.toLowerCase().replace(/cart[aã]o de cr[eé]dito/g, 'cartão');
+  // Muitos bancos marcam o sentido com C ou D depois do valor.
+  const marca = lower.match(/\d[.,]\d{2}\s*([cd])(?![a-zà-ú])/);
+  if (marca) return marca[1] === 'c' ? 'revenue' : 'expense';
   if (REVENUE_HINTS.some(h => lower.includes(h))) return 'revenue';
   if (EXPENSE_HINTS.some(h => lower.includes(h))) return 'expense';
   return 'expense';
 }
 
-function detectCategory(description: string, type: 'revenue' | 'expense'): string {
+function detectCategory(description: string): string {
   const lower = description.toLowerCase();
+  // Palavra inteira: "das" (o imposto) aparecia em "vendas", e "gas" em "gastos".
   for (const [category, hints] of CATEGORY_HINTS) {
-    if (hints.some(h => lower.includes(h))) return category;
+    if (hints.some(h => new RegExp(`(^|[^a-zà-ú])${h}s?(?![a-zà-ú])`).test(lower))) return category;
   }
-  return type === 'revenue' ? 'Outros' : 'Outros';
+  return 'Outros';
 }
 
 /**
@@ -217,7 +223,7 @@ export function parseStatementText(text: string, todayISO: string): ParsedTransa
       description: description.slice(0, 120),
       amount: Math.abs(amount),
       type,
-      category: detectCategory(description, type),
+      category: detectCategory(description),
     });
   }
 
@@ -255,7 +261,7 @@ export function sanitizarTransacoes(raw: unknown, todayISO: string): ParsedTrans
     const dataBruta = typeof r.date === 'string' ? r.date.trim() : '';
     const date = /^\d{4}-\d{2}-\d{2}$/.test(dataBruta) && ehDataReal(dataBruta) ? dataBruta : todayISO;
 
-    const category = String(r.category ?? '').trim().slice(0, 60) || detectCategory(description, type);
+    const category = String(r.category ?? '').trim().slice(0, 60) || detectCategory(description);
 
     saida.push({ date, description, amount: Math.abs(valor), type, category });
   }

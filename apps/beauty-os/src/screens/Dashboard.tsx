@@ -4,7 +4,7 @@ import { Logo } from '../components/Logo';
 import { FitaDoDia } from '../components/agenda/FitaDoDia';
 import { MessageCircle, Bell, Camera, RotateCw, CalendarPlus, UserPlus, ArrowDownLeft, ArrowUpRight, ChevronRight } from 'lucide-react';
 import { resolveMessage, openWhatsApp } from '../lib/whatsapp';
-import { cn, dataLocal, ehAniversarioHoje, emMinutos, reais } from '../lib/utils';
+import { chaveAniversario, cn, dataLocal, ehAniversarioHoje, emMinutos, reais } from '../lib/utils';
 import { diaPorExtenso } from '../lib/dia';
 import { noPeriodo, periodo } from '../lib/financeiro';
 import { useAgora } from '../hooks/useAgora';
@@ -14,7 +14,7 @@ import { podeUsar, podeAbrirAba } from '../lib/permissoes';
 import { useWeather } from '../hooks/useWeather';
 
 export default function Dashboard() {
-  const { setActiveTab, setModalToOpen, updateUserAvatar, getRevenueForecast, clients, appointments, transactions, user, notifications, markNotificationAsRead, automationTemplates, setShowDevTools, settings } = useStore();
+  const { setActiveTab, setModalToOpen, updateUserAvatar, getRevenueForecast, clients, appointments, transactions, user, notifications, markNotificationAsRead, automationTemplates, automationLogs, addAutomationLog, setShowDevTools, settings } = useStore();
   // Esta tela era a única que ignorava a vertical: falava sempre em cliente e
   // agendamento. Em Finanças Pessoais a navegação já esconde Agenda e
   // Clientes, mas o início continuava oferecendo os dois — e os atalhos
@@ -134,7 +134,15 @@ export default function Dashboard() {
   // A projeção soma os horários do mês: só faz sentido para quem também vê a agenda.
   const projecao = veFinanceiro && agenda && (podeUsar(acesso, 'agenda') || podeUsar(acesso, 'clientes')) ? getRevenueForecast() : 0;
 
-  const birthdaysToday = clients.filter(c => ehAniversarioHoje(c.birthDate, today));
+  // O que já foi mandado sai da lista, também depois de fechar o app.
+  const [mandados, setMandados] = useState<string[]>([]);
+  const jaMandou = (chave: string) => mandados.includes(chave) || !!automationLogs?.includes(chave);
+  const marcarMandado = (chave: string) => {
+    setMandados(antes => [...antes, chave]);
+    addAutomationLog(chave).catch(() => setLocalToast({ message: 'Sem conexão: não consegui guardar que essa mensagem já foi.', type: 'error' }));
+  };
+
+  const birthdaysToday = clients.filter(c => ehAniversarioHoje(c.birthDate, today) && !jaMandou(chaveAniversario(c.id, today)));
 
   const tomorrow = new Date(now);
   tomorrow.setDate(now.getDate() + 1);
@@ -143,7 +151,8 @@ export default function Dashboard() {
   const tomorrowAppointments = appointments.filter(a =>
     a.date === tomorrowStr && (a.status === 'Confirmado' || a.status === 'Pendente')
   );
-  const [proximoLembrete, setProximoLembrete] = useState(0);
+  const chaveLembrete = (a: Appointment) => `reminder_${a.id}_${tomorrowStr}`;
+  const porLembrar = tomorrowAppointments.filter(a => !jaMandou(chaveLembrete(a)));
 
   const handleSendBirthday = (client: any) => {
     const template = automationTemplates.find(t => t.type === 'birthday' && t.isActive);
@@ -159,7 +168,9 @@ export default function Dashboard() {
 
     if (!openWhatsApp(client.phone, message)) {
       setLocalToast({ message: `${client.name} não tem telefone cadastrado.`, type: 'error' });
+      return;
     }
+    marcarMandado(chaveAniversario(client.id, today));
   };
 
   // Um lembrete por toque, avançando na lista. O botão abria sempre o
@@ -172,11 +183,10 @@ export default function Dashboard() {
       setLocalToast({ message: 'Ative a mensagem de lembrete em Automação para enviar.', type: 'error' });
       return;
     }
-    if (tomorrowAppointments.length === 0) return;
-
-    const indice = proximoLembrete % tomorrowAppointments.length;
-    const appt = tomorrowAppointments[indice];
-    setProximoLembrete(indice + 1);
+    const [appt] = porLembrar;
+    if (!appt) return;
+    // Quem está sem telefone também sai da fila, para não travar os outros.
+    marcarMandado(chaveLembrete(appt));
     const client = clients.find(c => c.id === appt.clientId);
     const phone = client?.phone || appt.clientPhone || '';
 
@@ -189,7 +199,7 @@ export default function Dashboard() {
     });
 
     if (!openWhatsApp(phone, message)) {
-      setLocalToast({ message: `${client?.name || appt.clientName || 'Esse agendamento'} não tem telefone válido. Toque de novo para o próximo.`, type: 'error' });
+      setLocalToast({ message: `${client?.name || appt.clientName || 'Esse agendamento'} não tem telefone válido.${porLembrar.length > 1 ? ' Toque de novo para o próximo.' : ''}`, type: 'error' });
     }
   };
 
@@ -323,11 +333,15 @@ export default function Dashboard() {
                 <p className="text-[16px] font-semibold text-ios-text-primary">Lembrar quem vem amanhã</p>
                 <p className="text-[14px] text-ios-text-secondary">{tomorrowAppointments.length === 1 ? '1 horário marcado' : `${tomorrowAppointments.length} horários marcados`}</p>
               </div>
-              <Button variant="secondary" onClick={handleBulkReminders} className="min-h-11 px-4 text-[15px]">
-                {tomorrowAppointments.length > 1
-                  ? `Lembrar ${(proximoLembrete % tomorrowAppointments.length) + 1} de ${tomorrowAppointments.length}`
-                  : 'Lembrar'}
-              </Button>
+              {porLembrar.length > 0 ? (
+                <Button variant="secondary" onClick={handleBulkReminders} className="min-h-11 px-4 text-[15px]">
+                  {tomorrowAppointments.length > 1
+                    ? `Lembrar ${tomorrowAppointments.length - porLembrar.length + 1} de ${tomorrowAppointments.length}`
+                    : 'Lembrar'}
+                </Button>
+              ) : (
+                <p className="text-[15px] font-medium text-ios-text-secondary">{tomorrowAppointments.length > 1 ? 'Todos lembrados' : 'Já lembrado'}</p>
+              )}
             </div>
           )}
           {veClientes && birthdaysToday.map(c => (
@@ -407,7 +421,7 @@ export default function Dashboard() {
       >
         <div className="flex flex-col divide-y divide-ios-border">
           {notifications.length > 0 ? (
-            notifications.map((n) => (
+            [...notifications].reverse().map((n) => (
               <button
                 key={n.id}
                 type="button"

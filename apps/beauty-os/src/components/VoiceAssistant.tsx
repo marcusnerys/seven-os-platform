@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence, useDragControls } from 'motion/react';
-import { Mic, X, Loader2, Keyboard, Check, AlertCircle, HelpCircle, Trash2 } from 'lucide-react';
+import { Mic, X, Loader2, Keyboard, Check, AlertCircle, HelpCircle, MessageCircle, Trash2 } from 'lucide-react';
 import { cn, EH_IOS } from '../lib/utils';
 import { membroDaAcao } from '../lib/equipe';
 import { useStore } from '../lib/store';
@@ -57,6 +57,7 @@ export function VoiceAssistant() {
   // Exclusão esperando o toque em "Excluir". Falar ou digitar outro comando
   // descarta; fechar a folha também.
   const [confirmacao, setConfirmacao] = useState<{ executar: () => Promise<string> } | null>(null);
+  const [link, setLink] = useState<string | null>(null);
   const { parseCommand, executeCommand } = useVoiceAssistant();
 
   // Três exemplos, conforme o tipo de negócio. Tocar num deles preenche o
@@ -99,6 +100,7 @@ export function VoiceAssistant() {
       setResult(prev => (prev?.status === 'incomplete' ? prev : null));
       // Voltar a falar desiste da exclusão pendente.
       setConfirmacao(null);
+      setLink(null);
     };
 
     // Microfone negado, silêncio ou rede: sem este tratamento a tela ficava
@@ -160,6 +162,7 @@ export function VoiceAssistant() {
   const handleFinalTranscript = async (text: string) => {
     const geracao = ++geracaoRef.current;
     setConfirmacao(null);
+    setLink(null);
     setIsProcessing(true);
     const combinedText = lastCommand ? `${lastCommand} ${text}` : text;
 
@@ -193,6 +196,19 @@ export function VoiceAssistant() {
         return;
       }
       if (geracao !== geracaoRef.current) return;
+
+      // A cobrança abre na própria tela: a folha por cima escondia o botão Enviar.
+      if (useStore.getState().cobrancaPendente) { stopAssistant(); return; }
+
+      // Conversa pronta: espera o toque, com o microfone parado.
+      if (resultado?.link) {
+        setResult({ ...res, message: resultado.mensagem, status: 'complete' });
+        setLink(resultado.link);
+        setLastCommand('');
+        setIsProcessing(false);
+        setPausado(true);
+        return;
+      }
 
       // Exclusão não fecha nem religa o microfone: espera a pessoa decidir.
       if (resultado?.confirmar) {
@@ -251,6 +267,7 @@ export function VoiceAssistant() {
     geracaoRef.current++;
     clearTimeout(fechamentoRef.current);
     setConfirmacao(null);
+    setLink(null);
     // abort, não stop: stop() entrega o resultado final do que já foi ouvido,
     // e o comando falado era executado depois de a pessoa fechar para
     // desistir dele. Soltar os handlers garante que nada chega depois.
@@ -297,6 +314,8 @@ export function VoiceAssistant() {
     ? 'Entendendo...'
     : confirmacao
       ? 'Confirme a exclusão'
+    : link
+      ? 'Falta um toque'
     : isListening
       ? 'Ouvindo...'
       : result?.status === 'incomplete'
@@ -308,6 +327,7 @@ export function VoiceAssistant() {
   const falado = interim || transcript;
   const tipoResultado = !result ? null
     : confirmacao ? 'confirmar'
+    : link ? 'link'
     : result.action === 'unknown' ? 'erro'
     : result.status === 'incomplete' ? 'pergunta'
     : 'feito';
@@ -442,7 +462,7 @@ export function VoiceAssistant() {
                     className="p-4 rounded-2xl bg-ios-bg border border-ios-border flex flex-col gap-2.5"
                   >
                     {/* Cor sólida com texto branco ou preto: lê bem no tema claro e no escuro. */}
-                    <span className={cn(
+                    {tipoResultado !== 'link' && <span className={cn(
                       'self-start flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[13px] font-medium ',
                       tipoResultado === 'erro' && 'bg-red-600 text-[#fff]',
                       (tipoResultado === 'pergunta' || tipoResultado === 'confirmar') && 'bg-amber-400 text-[#111214]',
@@ -452,7 +472,7 @@ export function VoiceAssistant() {
                       {tipoResultado === 'pergunta' && <><HelpCircle size={13} /> Falta um detalhe</>}
                       {tipoResultado === 'feito' && <><Check size={13} /> Feito</>}
                       {tipoResultado === 'confirmar' && <><Trash2 size={13} /> Confirme</>}
-                    </span>
+                    </span>}
                     {tipoResultado !== 'erro' && result.action !== 'unknown' && (() => {
                       const membro = membroDaAcao(result.action);
                       return (
@@ -463,6 +483,17 @@ export function VoiceAssistant() {
                       );
                     })()}
                     <p className="text-[16px] font-semibold text-ios-text-primary leading-snug">{result.message}</p>
+                    {link && (
+                      <a
+                        href={link}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={() => setTimeout(stopAssistant)}
+                        className="min-h-12 py-1.5 px-4 rounded-xl bg-ios-gold text-sobre-destaque text-[15px] font-bold flex items-center justify-center gap-2"
+                      >
+                        <MessageCircle size={17} /> Abrir WhatsApp
+                      </a>
+                    )}
                     {confirmacao && (
                       <div className="flex gap-2 pt-1">
                         <button

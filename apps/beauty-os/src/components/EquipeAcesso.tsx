@@ -90,16 +90,25 @@ export function EntrarComCodigo({ codigoInicial = '', aoEntrar }: { codigoInicia
   const aceitar = async () => {
     setOcupado(true);
     const { error } = await supabase.rpc('beautyos_aceitar_convite', { p_codigo: codigo });
-    setOcupado(false);
     if (error) {
+      setOcupado(false);
       setErro(mensagemDaEquipe(error));
       if (String(error.message).includes('convite_invalido')) { esquecerConvite(); setConvitePendente(null); }
       return;
     }
+    // O convite já valeu no banco. Se a releitura falhar, a pessoa continuava
+    // vendo o negócio antigo com o aviso de que tinha entrado no novo.
+    const entrou = () => useStore.getState().papel === 'membro';
+    for (let i = 0; i < 3 && !entrou(); i++) {
+      if (i) await new Promise(r => setTimeout(r, 1500 * i));
+      await recarregarEquipe();
+    }
+    setOcupado(false);
     esquecerConvite();
     setConvitePendente(null);
-    await recarregarEquipe();
-    setToast({ message: `Pronto! Você agora faz parte da equipe de ${previa?.empresa ?? 'o negócio'}.`, type: 'success' });
+    setToast(entrou()
+      ? { message: `Pronto! Você agora faz parte da equipe de ${previa?.empresa ?? 'o negócio'}.`, type: 'success' }
+      : { message: 'Convite aceito, mas a internet falhou. Feche e abra o app para ver a equipe.', type: 'error' });
     aoEntrar?.();
   };
 
@@ -144,9 +153,19 @@ export function AceitarConviteDoLink() {
   const papel = useStore(state => state.papel);
   const codigo = useStore(state => state.convitePendente);
   const setConvitePendente = useStore(state => state.setConvitePendente);
-  if (!codigo || !empresaId) return null;
+  const setToast = useStore(state => state.setToast);
   const fechar = () => { esquecerConvite(); setConvitePendente(null); };
-  if (papel === 'membro') { fechar(); return null; }
+  // Quem abre o link já sendo de uma equipe precisa saber por que nada
+  // aconteceu. Uma vez por convite: ao aceitar, a empresa muda e o papel também.
+  const conferido = React.useRef<string | null>(null);
+  React.useEffect(() => {
+    if (!codigo || !empresaId || conferido.current === codigo) return;
+    conferido.current = codigo;
+    if (papel !== 'membro') return;
+    setToast({ message: 'Você já faz parte de uma equipe. Para entrar em outra, saia dela em Mais → Equipe.', type: 'error' });
+    fechar();
+  }, [codigo, empresaId, papel]);
+  if (!codigo || !empresaId || papel === 'membro') return null;
   return (
     <Modal isOpen onClose={fechar} title="Convite para a equipe">
       <EntrarComCodigo codigoInicial={codigo} />
