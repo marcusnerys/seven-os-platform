@@ -65,6 +65,9 @@ export function StatusBadge({ label, variant = 'default', key }: { label: string
   );
 }
 
+/** Primeira letra dos dois primeiros nomes. Por caractere inteiro: emoji cortado ao meio vira "\uFFFD". */
+const iniciais = (nome: string) => nome.trim().split(/\s+/).slice(0, 2).map(p => [...p][0] ?? '').join('').toUpperCase();
+
 export function Avatar({ src, fallback, size = 'md' }: { src?: string, fallback: string, size?: 'sm' | 'md' | 'lg' }) {
   const sizes = {
     sm: "w-8 h-8 text-[12px]",
@@ -74,7 +77,7 @@ export function Avatar({ src, fallback, size = 'md' }: { src?: string, fallback:
   
   return (
     <div className={cn("shrink-0 rounded-full bg-white/10 flex items-center justify-center text-ios-text-primary font-semibold", sizes[size])}>
-      {src ? <img src={src} alt={fallback} className="w-full h-full object-cover rounded-full" referrerPolicy="no-referrer" /> : <span>{fallback.slice(0, 2)}</span>}
+      {src ? <img src={src} alt={fallback} className="w-full h-full object-cover rounded-full" referrerPolicy="no-referrer" /> : <span>{iniciais(fallback)}</span>}
     </div>
   );
 }

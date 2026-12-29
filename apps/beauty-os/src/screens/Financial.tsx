@@ -241,11 +241,11 @@ export default function Financial() {
               <section>
                 <p className="text-[15px] text-ios-text-secondary">{netProfit < 0 ? 'Faltou' : 'Sobrou'}</p>
                 <p className={cn('text-[36px] leading-[1.17] font-bold tabular-nums tracking-tightest', netProfit < 0 ? 'text-perigo' : 'text-ios-text-primary')}>{reais(Math.abs(netProfit), true).replace(/\s/g, ' ')}</p>
-                <dl className="mt-4 grid grid-cols-[repeat(auto-fit,minmax(9em,1fr))] gap-x-4 gap-y-3">
+                <dl className="mt-4 flex flex-wrap gap-x-4 gap-y-3">
                   {([['Entrou', totalRevenue, 'text-entrou'], ['Saiu', totalExpenses, 'text-ios-text-primary']] as const).map(([rotulo, valor, cor]) => (
-                    <div key={rotulo}>
+                    <div key={rotulo} className="flex-1 basis-[min-content]">
                       <dt className="text-[14px] text-ios-text-secondary">{rotulo}</dt>
-                      <dd className={cn('text-[20px] font-semibold tabular-nums', cor)}>{reais(valor, true)}</dd>
+                      <dd className={cn('text-[20px] font-semibold tabular-nums whitespace-nowrap', cor)}>{reais(valor, true)}</dd>
                       {/* Os dois traços na mesma escala: dá para comparar sem ler. */}
                       <div className="h-1 mt-1.5 rounded-full bg-white/8 overflow-hidden" aria-hidden="true">
                         <div className={cn('h-full rounded-full', rotulo === 'Entrou' ? 'bg-entrou' : 'bg-white/60')} style={{ width: `${(valor / Math.max(totalRevenue, totalExpenses, 1)) * 100}%` }} />

@@ -3,19 +3,25 @@ import { AnimatePresence } from 'motion/react';
 import { Avatar, Modal, Button, Input, Textarea, Cabecalho, BotaoIcone } from '../components/UI';
 import { Dias } from '../components/agenda/Dias';
 import { GradeDoDia } from '../components/agenda/GradeDoDia';
-import { Plus, ChevronLeft, ChevronRight, ChevronDown, MessageCircle, Download } from 'lucide-react';
-import { cn, dataLocal, emMinutos, escapeICS, fimDoEventoICS, formatarTelefoneBR, reais } from '../lib/utils';
+import { MensagemPronta, type Mensagem } from '../components/MensagemPronta';
+import { Plus, ChevronLeft, ChevronRight, ChevronDown, Download } from 'lucide-react';
+import { cn, dataLocal, emMinutos, escapeICS, fimDoEventoICS, mostrarTelefone, reais } from '../lib/utils';
 import { diaPorExtenso, emHora, janelaDoDia } from '../lib/dia';
 import { somarDias, somarMeses } from '../lib/financeiro';
 import { useAgora } from '../hooks/useAgora';
 import { useStore, Appointment } from '../lib/store';
 import { getVertical } from '../lib/vertical';
-import { resolveMessage, openWhatsApp } from '../lib/whatsapp';
+import { resolveMessage } from '../lib/whatsapp';
+import { podeUsar } from '../lib/permissoes';
 
 export default function Agenda() {
-  const { appointments, clients, addAppointment, updateAppointment, updateAppointmentStatus, completeAppointment, isSlotAvailable, deleteAppointment, addTransaction, modalToOpen, modalData, setToast, setModalToOpen, automationTemplates } = useStore();
+  const { appointments, clients, addAppointment, updateAppointment, updateAppointmentStatus, completeAppointment, isSlotAvailable, deleteAppointment, modalToOpen, modalData, setToast, setModalToOpen, automationTemplates } = useStore();
   const settings = useStore(state => state.settings);
   const vertical = getVertical(settings.businessType);
+  const papel = useStore(state => state.papel);
+  const areas = useStore(state => state.areas);
+  // O total do dia é faturamento: só para quem o dono deixou ver o Financeiro.
+  const veDinheiro = podeUsar({ papel, areas }, 'financeiro');
   const agora = useAgora();
   // Mês mostrado no topo e na grade ("AAAA-MM"). Anda junto com o dia
   // escolhido, menos quando a pessoa folheia o mês aberto.
@@ -25,7 +31,11 @@ export default function Agenda() {
   const [selectedFullDate, setSelectedFullDate] = useState(dataLocal());
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [editingAppointment, setEditingAppointment] = useState<Appointment | null>(null);
-  const [selectedAppointment, setSelectedAppointment] = useState<Appointment | null>(null);
+  // Guarda só qual é, e lê da lista viva: com uma cópia, dava para cancelar
+  // um atendimento que outra pessoa da equipe tinha acabado de concluir.
+  const [abertoId, setAbertoId] = useState<string | null>(null);
+  const selectedAppointment = appointments.find(a => a.id === abertoId) ?? null;
+  const setSelectedAppointment = (a: Appointment | null) => setAbertoId(a?.id ?? null);
 
   useEffect(() => {
     if (modalToOpen === 'appointment') {
@@ -49,15 +59,17 @@ export default function Agenda() {
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [concluindo, setConcluindo] = useState(false);
-  const [whatsappPrompt, setWhatsappPrompt] = useState<{ phone: string, message: string, title?: string } | null>(null);
+  const [whatsappPrompt, setWhatsappPrompt] = useState<Mensagem | null>(null);
 
-  const triggerAutomation = (type: string, appt: any) => {
+  // `pedido`: a pessoa tocou no botão, então precisa saber por que não abriu.
+  const triggerAutomation = (type: string, appt: any, pedido = false) => {
+    const semEnvio = (message: string) => { if (pedido) setToast({ message, type: 'error' }); };
     const template = automationTemplates.find(t => t.type === type && t.isActive);
-    if (!template) return;
+    if (!template) return semEnvio('Essa mensagem está desligada. Ligue em Mais, Mensagens.');
 
     const client = clients.find(c => c.id === appt.clientId);
     const phone = client?.phone || appt.clientPhone;
-    if (!phone) return;
+    if (!phone) return semEnvio('Sem telefone no cadastro.');
 
     const [year, month, day] = appt.date.split('-');
     const formattedDate = `${day}/${month}/${year}`;
@@ -230,7 +242,7 @@ export default function Agenda() {
       `DTSTART:${dtStart}`,
       `DTEND:${dtEnd}`,
       `SUMMARY:${escapeICS(appt.service)} - ${escapeICS(clientName)}`,
-      `DESCRIPTION:Serviço: ${escapeICS(appt.service)}\\nCliente: ${escapeICS(clientName)}\\nValor: R$ ${appt.price?.toFixed(2) || '0,00'}${appt.notes ? '\\nObs: ' + escapeICS(appt.notes) : ''}`,
+      `DESCRIPTION:Serviço: ${escapeICS(appt.service)}\\nCliente: ${escapeICS(clientName)}\\nValor: ${reais(appt.price)}${appt.notes ? '\\nObs: ' + escapeICS(appt.notes) : ''}`,
       `LOCATION:${escapeICS(settings.studioName || '')}`,
       `STATUS:${appt.status === 'Cancelado' ? 'CANCELLED' : 'CONFIRMED'}`,
       'END:VEVENT',
@@ -279,7 +291,7 @@ export default function Agenda() {
           <h2 className="text-[17px] font-semibold text-ios-text-primary">{selectedFullDate === agora.hoje ? 'Hoje' : diaPorExtenso(selectedFullDate)}</h2>
           <p className="text-[14px] text-ios-text-secondary tabular-nums">
             {ativos.length === 0 ? 'Dia livre' : ativos.length === 1 ? '1 horário' : `${ativos.length} horários`}
-            {previsto > 0 && ` · ${reais(previsto)}`}
+            {veDinheiro && previsto > 0 && ` · ${reais(previsto)}`}
           </p>
         </div>
       </div>
@@ -294,7 +306,7 @@ export default function Agenda() {
             nomeDe={getClientName}
             aoAbrir={setSelectedAppointment}
             aoMarcar={novoEm}
-            aoAvisar={a => triggerAutomation('custom', a)}
+            aoAvisar={a => triggerAutomation('custom', a, true)}
           />
         </div>
         {cancelados.length > 0 && (
@@ -379,7 +391,8 @@ export default function Agenda() {
                   >
                     <Download size={18} />
                   </Button>
-                  <Button
+                  {/* Concluído já virou receita: mudar o valor aqui não mudava o Financeiro. */}
+                  {selectedAppointment.status !== 'Concluído' && <Button
                     variant="secondary"
                     className="flex-1 px-3 min-h-14 py-1.5"
                     onClick={() => {
@@ -398,7 +411,7 @@ export default function Agenda() {
                     }}
                   >
                     Editar
-                  </Button>
+                  </Button>}
                   {/* Cancelar marca como Cancelado em vez de apagar. Apagando,
                       o segmento de campanha "quem cancelou" ficava sempre
                       vazio, o histórico do cliente sumia, e um atendimento já
@@ -449,7 +462,7 @@ export default function Agenda() {
           >
             <div className="flex flex-col gap-4">
               <div className="flex items-center gap-4">
-                <Avatar fallback={getClientName(selectedAppointment).charAt(0)} size="lg" />
+                <Avatar fallback={getClientName(selectedAppointment)} size="lg" />
                 <div className="flex-1 min-w-0">
                   <h3 className="text-[20px] leading-[1.20] font-bold text-ios-text-primary">{getClientName(selectedAppointment)}</h3>
                   <p className="text-[16px] text-ios-text-secondary mt-0.5">{selectedAppointment.service}</p>
@@ -459,8 +472,8 @@ export default function Agenda() {
                 {[
                   ['Quando', `${diaPorExtenso(selectedAppointment.date)}, das ${selectedAppointment.time.slice(0, 5)} às ${emHora(emMinutos(selectedAppointment.time) + (selectedAppointment.duration || 60))}`],
                   ['Valor', reais(selectedAppointment.price)],
-                  ['Situação', `${statusDito[selectedAppointment.status]}${selectedAppointment.clientId === 'public-booking' ? ', reservado pelo link' : ''}`],
-                  ['Telefone', formatarTelefoneBR(clients.find(c => c.id === selectedAppointment.clientId)?.phone || selectedAppointment.clientPhone || '')],
+                  ['Situação', `${statusDito[selectedAppointment.status]}${selectedAppointment.clientId === 'public-booking' ? ', sem cadastro' : ''}`],
+                  ['Telefone', mostrarTelefone(clients.find(c => c.id === selectedAppointment.clientId)?.phone || selectedAppointment.clientPhone || '')],
                   ['Observações', selectedAppointment.notes || ''],
                 ].filter(([, valor]) => valor).map(([rotulo, valor]) => (
                   <div key={rotulo} className="flex flex-wrap justify-between gap-x-4 py-2.5">
@@ -528,6 +541,7 @@ export default function Agenda() {
                   onChange={e => setNewAppt({ ...newAppt, clientId: e.target.value })}
                 >
                   <option value="" className="bg-ios-surface text-ios-text-primary">Selecione {vertical.clientGender === 'f' ? 'uma' : 'um'} {vertical.clientNoun.toLowerCase()}...</option>
+                  {newAppt.clientId === 'public-booking' && <option value="public-booking" className="bg-ios-surface text-ios-text-primary">{editingAppointment?.clientName || 'Sem cadastro'}</option>}
                   {clients.map(c => <option key={c.id} value={c.id} className="bg-ios-surface text-ios-text-primary">{c.name}</option>)}
                 </select>
               </div>
@@ -600,56 +614,7 @@ export default function Agenda() {
       </AnimatePresence>
 
       <AnimatePresence>
-        {whatsappPrompt && (
-          <Modal
-            isOpen={!!whatsappPrompt}
-            onClose={() => setWhatsappPrompt(null)}
-            title="Automação WhatsApp"
-          >
-            <div className="flex flex-col gap-6">
-              <div className="flex flex-col items-center gap-4 text-center">
-                <div className="w-16 h-16 rounded-full bg-ios-gold/10 flex items-center justify-center text-ios-gold">
-                   <MessageCircle size={32} />
-                </div>
-                <div>
-                   <h3 className="text-[20px] font-bold text-white tracking-tight">Enviar {whatsappPrompt.title}?</h3>
-                   <p className="text-[14px] text-ios-text-secondary mt-1">
-                     Enviando para o número {whatsappPrompt.phone}
-                   </p>
-                </div>
-              </div>
-
-              <div className="p-5 bg-white/5 border border-white/5 rounded-2xl">
-                 <p className="text-[14px] text-white/80 italic leading-relaxed whitespace-pre-wrap">
-                   "{whatsappPrompt.message}"
-                 </p>
-              </div>
-
-              <div className="flex flex-col gap-3">
-                 <Button className="min-h-14 py-1.5 bg-[#25D366] hover:bg-[#25D366]/90 border-none text-[#052E16]" onClick={() => {
-                   if (!openWhatsApp(whatsappPrompt.phone, whatsappPrompt.message)) {
-                     setToast({ message: 'Telefone inválido no cadastro. Corrija o número para enviar.', type: 'error' });
-                   }
-                   setWhatsappPrompt(null);
-                 }}>
-                    <MessageCircle size={20} className="mr-2" />
-                    Abrir no WhatsApp
-                 </Button>
-                 <div className="grid grid-cols-2 gap-3">
-                    <Button variant="secondary" className="min-h-12 py-1.5 border-white/5 bg-white/5" onClick={() => {
-                        navigator.clipboard.writeText(whatsappPrompt.message);
-                        setToast({ message: "Mensagem copiada!", type: 'success' });
-                    }}>
-                       Copiar Texto
-                    </Button>
-                    <Button variant="secondary" className="min-h-12 py-1.5 border-none" onClick={() => setWhatsappPrompt(null)}>
-                       Cancelar
-                    </Button>
-                 </div>
-              </div>
-            </div>
-          </Modal>
-        )}
+        {whatsappPrompt && <MensagemPronta mensagem={whatsappPrompt} aoFechar={() => setWhatsappPrompt(null)} />}
       </AnimatePresence>
     </div>
   );

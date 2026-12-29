@@ -3,7 +3,7 @@ import { useParams, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { Calendar, Clock, ChevronLeft, CheckCircle2, User, Phone, MessageSquare, MessageCircle, Search, MapPin, ShieldCheck } from 'lucide-react';
 import { Button, Toast } from '../components/UI';
-import { dataLocal, horarioIndisponivel, agoraEmSaoPaulo, reais } from '../lib/utils';
+import { dataLocal, formatarTelefoneBR, horarioIndisponivel, agoraEmSaoPaulo, reais, semAcento } from '../lib/utils';
 import { supabase } from '../lib/supabase';
 
 // ─── Types ───────────────────────────────────────────────
@@ -24,12 +24,6 @@ function getNextDays(count: number): Date[] {
     d.setDate(d.getDate() + i);
     return d;
   });
-}
-
-function formatPhone(value: string): string {
-  const digits = value.replace(/\D/g, '');
-  if (digits.length <= 10) return digits.replace(/(\d{2})(\d)/, '($1) $2').replace(/(\d{4})(\d)/, '$1-$2').slice(0, 14);
-  return digits.replace(/(\d{2})(\d)/, '($1) $2').replace(/(\d{5})(\d)/, '$1-$2').slice(0, 15);
 }
 
 function isPhoneValid(phone: string): boolean {
@@ -88,7 +82,9 @@ export default function BookingPage() {
   // Cada etapa abre do topo: a página rola inteira e guardava a posição da anterior.
   const topo = useRef<HTMLDivElement>(null);
   useEffect(() => { topo.current?.scrollIntoView(); }, [step, isSuccess]);
-  const [occupiedSlots, setOccupiedSlots] = useState<Array<{ time: string; duration: number }>>([]);
+  // null = ainda lendo. Lista vazia queria dizer "lendo", "falhou" e "nada
+  // ocupado" ao mesmo tempo, e a falha oferecia todos os horários como livres.
+  const [occupiedSlots, setOccupiedSlots] = useState<Array<{ time: string; duration: number }> | null | 'falhou'>(null);
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
 
   const colors = makeColors(studio.themeAccent, studio.themeBg);
@@ -131,14 +127,14 @@ export default function BookingPage() {
     const dateStr = dataLocal(selectedDate);
     // Guarda a duração junto: só o horário de início não basta para saber que
     // um atendimento de 120 min às 08:00 também ocupa as 09:00.
-    setOccupiedSlots([]);
+    setOccupiedSlots(null);
     // Resposta de uma data já trocada é descartada. No 4G, tocar em segunda e
     // logo em terça podia terminar com terça mostrando a ocupação de segunda.
     let ativo = true;
     supabase.rpc('beautyos_public_slots', { p_empresa_id: userId, p_date: dateStr }).then(({ data, error }) => {
       if (!ativo) return;
       if (error) {
-        setToast({ message: 'Não foi possível verificar os horários. Recarregue a página.', type: 'error' });
+        setOccupiedSlots('falhou');
         return;
       }
       setOccupiedSlots((data ?? []).map((r: any) => ({ time: r.time, duration: Number(r.duration) || 60 })));
@@ -154,12 +150,12 @@ export default function BookingPage() {
   }, [selectedDate, selectedService]);
 
   const filteredServices = useMemo(() => (services ?? []).filter(s => {
-    const matchSearch = s.name.toLowerCase().includes(searchQuery.toLowerCase());
+    const matchSearch = semAcento(s.name).includes(semAcento(searchQuery));
     return matchSearch;
   }), [services, searchQuery]);
 
   const handlePhoneChange = (e: ChangeEvent<HTMLInputElement>) => {
-    const formatted = formatPhone(e.target.value);
+    const formatted = formatarTelefoneBR(e.target.value);
     setClientInfo(prev => ({ ...prev, phone: formatted }));
     if (formatted.length > 0) setPhoneError(!isPhoneValid(formatted));
     else setPhoneError(false);
@@ -301,7 +297,7 @@ export default function BookingPage() {
             style={{ background: '#25D366', color: '#052E16' }}
           >
             <MessageCircle size={20} />
-            Avisar pelo WhatsApp
+            Mandar pelo WhatsApp
           </button>
           <button
             onClick={() => window.location.reload()}
@@ -504,7 +500,14 @@ export default function BookingPage() {
                 <h1 className="text-[26px] font-bold tracking-tight" style={{ color: colors.textPrimary }}>Escolha o horário</h1>
               </div>
 
-              <div className="grid grid-cols-3 gap-3">
+              {occupiedSlots === null && <p role="status" className="text-[15px]" style={{ color: colors.textSecondary }}>Vendo os horários livres...</p>}
+              {occupiedSlots === 'falhou' && (
+                <div role="alert" className="flex flex-col items-start gap-3">
+                  <p className="text-[15px]" style={{ color: colors.textPrimary }}>Não consegui ver os horários livres. Confira a internet.</p>
+                  <button onClick={() => setVersaoHorarios(v => v + 1)} className="min-h-12 px-5 rounded-2xl font-bold text-[15px]" style={{ background: colors.accent, color: colors.accentText }}>Tentar de novo</button>
+                </div>
+              )}
+              {Array.isArray(occupiedSlots) && <div className="grid grid-cols-3 gap-3">
                 {TIME_SLOTS.map(slot => {
                   // Um atendimento de 120 min às 08:00 também ocupa as 09:00.
                   // Antes só o horário de início ficava bloqueado, então a
@@ -537,7 +540,7 @@ export default function BookingPage() {
                     </button>
                   );
                 })}
-              </div>
+              </div>}
             </motion.div>
           )}
 
@@ -600,7 +603,7 @@ export default function BookingPage() {
                       placeholder="(11) 99999-9999"
                       value={clientInfo.phone}
                       onChange={handlePhoneChange}
-                      maxLength={15}
+                      autoComplete="tel"
                       className="w-full rounded-2xl pl-11 pr-4 py-4 text-[16px] border focus:outline-none"
                       style={{ background: colors.surface, borderColor: phoneError ? '#EF4444' : colors.border, color: colors.textPrimary }}
                     />

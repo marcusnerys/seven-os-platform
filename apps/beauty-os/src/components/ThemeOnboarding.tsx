@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useStore, TAMANHO_MAXIMO_FOTO, ERRO_FORMATO_FOTO } from '../lib/store';
-import { Check, Sun, Moon, ArrowLeft, Camera, X } from 'lucide-react';
-import { cn } from '../lib/utils';
+import { Check, ArrowLeft, Camera, X } from 'lucide-react';
+import { cn, reais } from '../lib/utils';
 import { BUSINESS_TYPES, VERTICALS, type BusinessType } from '../lib/vertical';
 import { ImportarContatos } from './ImportarContatos';
 import { SincronizarCalendario } from './SincronizarCalendario';
@@ -11,11 +11,11 @@ import { lerValorEmReais } from '../lib/pix';
 import { EntrarComCodigo } from './EquipeAcesso';
 
 const ACCENT_COLORS = [
-  { name: 'Dourado', value: '#D4AF37', neon: '#F5D062', label: 'Clássico' },
-  { name: 'Rosa', value: '#FF6B9D', neon: '#FF2D78', label: 'Rosa' },
-  { name: 'Ciano', value: '#00E6FF', neon: '#00C8FF', label: 'Azul' },
-  { name: 'Laranja', value: '#FF7043', neon: '#FF4500', label: 'Laranja' },
-  { name: 'Roxo', value: '#9B59B6', neon: '#A855F7', label: 'Roxo' },
+  { name: 'Dourado', value: '#D4AF37', label: 'Dourado' },
+  { name: 'Rosa', value: '#FF6B9D', label: 'Rosa' },
+  { name: 'Ciano', value: '#00E6FF', label: 'Azul' },
+  { name: 'Laranja', value: '#FF7043', label: 'Laranja' },
+  { name: 'Roxo', value: '#9B59B6', label: 'Roxo' },
 ];
 
 const MAX_NAME_LENGTH = 60;
@@ -232,33 +232,20 @@ export function Onboarding() {
       style={{ background: selectedBg === 'dark' ? '#0B0B0D' : '#F2F2F7' }}
     >
       {/* Cabeçalho */}
-      <div className="text-center w-full max-w-sm">
-        <h1 className="text-[28px] font-black tracking-tight leading-tight" style={{ color: textPrimary }}>
+      <div className="w-full max-w-sm">
+        <div className="flex gap-1.5 mb-7" role="img" aria-label={`Passo ${stepIndex + 1} de ${STEPS.length}`}>
+          {STEPS.map((s, i) => <div key={s} className={cn('h-1 flex-1 rounded-full', i <= stepIndex ? 'bg-ios-gold' : 'bg-white/12')} />)}
+        </div>
+        <h1 className="text-[28px] font-bold tracking-tight leading-[1.18] text-balance" style={{ color: textPrimary }}>
           {titulo}
         </h1>
-        <p className="text-[13px] mt-2" style={{ color: textSecondary }}>
-          {stepIndex === 0 ? STEP_TITLES.type : `Passo ${stepIndex + 1} de ${STEPS.length}`}
-        </p>
-
-        {/* Progresso */}
-        <div className="flex items-center justify-center gap-1.5 mt-5">
-          {STEPS.map((s, i) => (
-            <div
-              key={s}
-              className="h-1.5 rounded-full transition-all"
-              style={{
-                width: i === stepIndex ? 24 : 8,
-                background: i <= stepIndex ? selectedAccent : (selectedBg === 'dark' ? 'rgba(255,255,255,0.15)' : 'rgba(0,0,0,0.12)'),
-              }}
-            />
-          ))}
-        </div>
+        {stepIndex === 0 && <p className="text-[16px] mt-2" style={{ color: textSecondary }}>{STEP_TITLES.type}</p>}
       </div>
 
       <div className="w-full max-w-sm flex flex-col gap-6 my-8">
         <AnimatePresence mode="wait">
           {step === 'type' && (
-            <motion.div key="type" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }} className="flex flex-col gap-3">
+            <motion.div key="type" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.12 }} className="flex flex-col gap-3">
               {BUSINESS_TYPES.map(type => {
                 const config = VERTICALS[type];
                 const isSelected = businessType === type;
@@ -266,23 +253,17 @@ export function Onboarding() {
                   <button
                     key={type}
                     onClick={() => setBusinessType(type)}
-                    className={cn(
-                      'flex items-center gap-4 p-4 rounded-2xl border-2 text-left transition-all active:scale-[0.98]',
-                      isSelected ? 'shadow-lg' : 'opacity-70'
-                    )}
-                    style={{
-                      background: surface,
-                      borderColor: isSelected ? selectedAccent : 'transparent',
-                    }}
+                    aria-pressed={isSelected}
+                    className={cn('flex items-center gap-4 p-4 rounded-2xl border-2 text-left active:bg-white/8', isSelected ? 'border-ios-gold' : 'border-transparent')}
+                    style={{ background: surface }}
                   >
-                    <span className="text-[26px] leading-none">{config.icon}</span>
                     <div className="flex-1 min-w-0">
-                      <p className="text-[15px] font-bold leading-tight" style={{ color: textPrimary }}>{config.label}</p>
-                      <p className="text-[12px] mt-0.5 leading-snug" style={{ color: textSecondary }}>{config.tagline}</p>
+                      <p className="text-[17px] font-semibold leading-tight" style={{ color: textPrimary }}>{config.label}</p>
+                      <p className="text-[14px] mt-1 leading-snug" style={{ color: textSecondary }}>{config.tagline}</p>
                     </div>
                     {isSelected && (
-                      <div className="w-6 h-6 rounded-full flex items-center justify-center shrink-0" style={{ background: selectedAccent }}>
-                        <Check size={13} color="#000" strokeWidth={3} />
+                      <div className="w-6 h-6 rounded-full flex items-center justify-center shrink-0 bg-ios-gold text-sobre-destaque">
+                        <Check size={13} strokeWidth={3} />
                       </div>
                     )}
                   </button>
@@ -294,7 +275,7 @@ export function Onboarding() {
                   <EntrarComCodigo />
                 </div>
               ) : (
-                <button onClick={() => setTemConvite(true)} className="text-[13px] underline underline-offset-2 py-2" style={{ color: textSecondary }}>
+                <button onClick={() => setTemConvite(true)} className="self-start min-h-11 text-left text-[15px] underline underline-offset-2" style={{ color: textSecondary }}>
                   Recebi um convite para a equipe de alguém
                 </button>
               )}
@@ -302,9 +283,9 @@ export function Onboarding() {
           )}
 
           {step === 'name' && (
-            <motion.div key="name" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }} className="flex flex-col gap-3">
+            <motion.div key="name" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.12 }} className="flex flex-col gap-3">
               {/* Foto de perfil: aparece no app e na página pública de agendamento. */}
-              <label className="self-center flex flex-col items-center gap-2 cursor-pointer mb-2">
+              <label className="self-start flex items-center gap-4 cursor-pointer mb-2">
                 <span
                   className="relative w-24 h-24 rounded-full overflow-hidden flex items-center justify-center border-2"
                   style={{ background: surface, borderColor: previa || avatarAtual ? selectedAccent : 'transparent' }}
@@ -313,7 +294,7 @@ export function Onboarding() {
                     ? <img src={previa ?? avatarAtual} alt="" className="w-full h-full object-cover" />
                     : <Camera size={30} style={{ color: textSecondary }} />}
                 </span>
-                <span className="text-[13px] font-semibold" style={{ color: selectedAccent }}>
+                <span className="text-[16px] font-semibold text-destaque-texto">
                   {previa || avatarAtual ? 'Trocar foto' : 'Adicionar foto'}
                 </span>
                 <input type="file" accept="image/*" className="hidden" onChange={e => { escolherFoto(e.target.files?.[0]); e.target.value = ''; }} />
@@ -336,35 +317,37 @@ export function Onboarding() {
                   border: `2px solid ${businessName.trim() ? selectedAccent : 'transparent'}`,
                 }}
               />
-              <p className="text-[12px] px-1" style={{ color: textSecondary }}>
+              <p className="text-[14px] px-1" style={{ color: textSecondary }}>
                 {vertical.hasScheduling ? 'Nome e foto aparecem no app e no seu link público de agendamento.' : 'Aparece no app.'}
               </p>
             </motion.div>
           )}
 
           {step === 'bg' && (
-            <motion.div key="bg" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }}>
+            <motion.div key="bg" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.12 }}>
               <div className="grid grid-cols-2 gap-4">
                 {[
-                  { value: 'dark' as const, label: 'Escuro', icon: Moon, bg: '#0B0B0D', text: '#F5F5F7' },
-                  { value: 'light' as const, label: 'Claro', icon: Sun, bg: '#F2F2F7', text: '#1C1C1E' },
+                  { value: 'dark' as const, label: 'Escuro', bg: '#0B0B0D', folha: '#151518', text: '#F5F5F7' },
+                  { value: 'light' as const, label: 'Claro', bg: '#F2F2F7', folha: '#FFFFFF', text: '#1C1C1E' },
                 ].map(opt => (
                   <button
                     key={opt.value}
                     onClick={() => handleSelectBg(opt.value)}
-                    className={cn(
-                      'flex flex-col items-center justify-center gap-3 p-6 rounded-2xl border-2 transition-all active:scale-95',
-                      selectedBg === opt.value ? 'shadow-lg' : 'opacity-60'
-                    )}
-                    style={{ background: opt.bg, borderColor: selectedBg === opt.value ? selectedAccent : 'transparent' }}
+                    aria-pressed={selectedBg === opt.value}
+                    className={cn('flex flex-col gap-4 p-4 rounded-2xl border-2 text-left', selectedBg === opt.value ? 'border-ios-gold' : 'border-white/12')}
+                    style={{ background: opt.bg }}
                   >
-                    <opt.icon size={28} style={{ color: opt.text }} />
-                    <span className="text-[13px] font-bold" style={{ color: opt.text }}>{opt.label}</span>
-                    {selectedBg === opt.value && (
-                      <div className="w-5 h-5 rounded-full flex items-center justify-center" style={{ background: selectedAccent }}>
-                        <Check size={12} color="#000" strokeWidth={3} />
-                      </div>
-                    )}
+                    {/* Miniatura da agenda no próprio tema, em vez de sol e lua. */}
+                    <span className="flex flex-col gap-1.5 w-full" aria-hidden="true">
+                      <span className="h-2 w-3/5 rounded-full" style={{ background: opt.text, opacity: 0.85 }} />
+                      <span className="h-6 rounded-lg" style={{ background: opt.folha }} />
+                      <span className="h-6 rounded-lg" style={{ background: `color-mix(in oklab, ${selectedAccent} 30%, ${opt.bg})` }} />
+                      <span className="h-6 rounded-lg" style={{ background: opt.folha }} />
+                    </span>
+                    <span className="flex items-center justify-between w-full min-h-6 text-[16px] font-semibold" style={{ color: opt.text }}>
+                      {opt.label}
+                      {selectedBg === opt.value && <span className="w-6 h-6 rounded-full flex items-center justify-center bg-ios-gold text-sobre-destaque"><Check size={13} strokeWidth={3} /></span>}
+                    </span>
                   </button>
                 ))}
               </div>
@@ -372,25 +355,20 @@ export function Onboarding() {
           )}
 
           {step === 'color' && (
-            <motion.div key="color" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }}>
-              <div className="grid grid-cols-5 gap-3">
+            <motion.div key="color" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.12 }}>
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(4rem,1fr))] gap-x-1 gap-y-4">
                 {ACCENT_COLORS.map(c => (
                   <button
                     key={c.value}
                     onClick={() => handleSelectAccent(c.value)}
-                    className="flex flex-col items-center gap-2 active:scale-90 transition-transform"
+                    aria-pressed={selectedAccent === c.value}
+                    className="flex flex-col items-center gap-2"
                   >
                     <div
-                      className={cn(
-                        'w-12 h-12 rounded-full flex items-center justify-center border-2 transition-all',
-                        selectedAccent === c.value ? 'border-white scale-110 shadow-lg' : 'border-transparent'
-                      )}
-                      style={{
-                        background: `radial-gradient(circle at 30% 30%, ${c.neon}, ${c.value})`,
-                        boxShadow: selectedAccent === c.value ? `0 0 20px ${c.value}80` : undefined,
-                      }}
+                      className="w-12 h-12 rounded-full flex items-center justify-center text-sobre-destaque"
+                      style={{ background: c.value, boxShadow: selectedAccent === c.value ? `0 0 0 3px ${selectedBg === 'dark' ? '#0B0B0D' : '#F2F2F7'}, 0 0 0 5px ${textPrimary}` : undefined }}
                     >
-                      {selectedAccent === c.value && <Check size={16} color="#fff" strokeWidth={3} />}
+                      {selectedAccent === c.value && <Check size={18} strokeWidth={3} />}
                     </div>
                     <span className="text-[13px] font-medium" style={{ color: textSecondary }}>
                       {c.label}
@@ -401,16 +379,16 @@ export function Onboarding() {
 
               {/* Prévia com os dados reais escolhidos */}
               <div className="mt-6 p-4 rounded-2xl flex items-center gap-3" style={{ background: surface }}>
-                <div className="w-10 h-10 rounded-full overflow-hidden flex items-center justify-center shrink-0" style={{ background: selectedAccent }}>
+                <div className="w-11 h-11 rounded-full overflow-hidden flex items-center justify-center shrink-0 bg-ios-gold text-sobre-destaque">
                   {previa || avatarAtual
                     ? <img src={previa ?? avatarAtual} alt="" className="w-full h-full object-cover" />
-                    : <span className="text-[16px] leading-none">{vertical.icon}</span>}
+                    : <span className="text-[18px] font-bold">{[...(businessName.trim() || vertical.label)][0].toUpperCase()}</span>}
                 </div>
                 <div className="min-w-0">
-                  <p className="text-[13px] font-bold truncate" style={{ color: textPrimary }}>
+                  <p className="text-[16px] font-semibold truncate" style={{ color: textPrimary }}>
                     {businessName.trim() || vertical.businessNamePlaceholder}
                   </p>
-                  <p className="text-[13px]" style={{ color: selectedAccent }}>
+                  <p className="text-[14px] text-destaque-texto">
                     {vertical.label}
                   </p>
                 </div>
@@ -419,7 +397,7 @@ export function Onboarding() {
           )}
 
           {step === 'servicos' && (
-            <motion.div key="servicos" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }} className="flex flex-col gap-3">
+            <motion.div key="servicos" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.12 }} className="flex flex-col gap-3">
               <p className="text-[13px]" style={{ color: textSecondary }}>
                 Com preço e duração, a agenda e o link de agendamento já saem certos. Dá para mudar depois em Mais.
               </p>
@@ -456,8 +434,7 @@ export function Onboarding() {
                 <button
                   type="submit"
                   disabled={!novoServico.nome.trim() || salvandoServico}
-                  className="min-h-12 py-1.5 rounded-xl text-[15px] font-bold text-black disabled:opacity-40"
-                  style={{ background: selectedAccent }}
+                  className="min-h-12 py-1.5 rounded-xl text-[15px] font-bold bg-ios-gold text-sobre-destaque disabled:bg-white/8 disabled:text-ios-text-secondary"
                 >
                   {salvandoServico ? 'Salvando...' : 'Adicionar'}
                 </button>
@@ -470,7 +447,7 @@ export function Onboarding() {
                       <div className="flex-1 min-w-0">
                         <p className="text-[15px] font-semibold truncate" style={{ color: textPrimary }}>{s.name}</p>
                         <p className="text-[12px]" style={{ color: textSecondary }}>
-                          R$ {s.price.toLocaleString('pt-BR', { minimumFractionDigits: 2 })} · {s.duration} min
+                          {reais(s.price)} · {s.duration} min
                         </p>
                       </div>
                       <button
@@ -490,7 +467,7 @@ export function Onboarding() {
           )}
 
           {step === 'conectar' && (
-            <motion.div key="conectar" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }} className="flex flex-col gap-6">
+            <motion.div key="conectar" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.12 }} className="flex flex-col gap-6">
               <section className="flex flex-col gap-3">
                 <h2 className="text-[13px] font-medium px-1" style={{ color: textSecondary }}>
                   Contatos do celular
@@ -515,8 +492,7 @@ export function Onboarding() {
           <button
             onClick={avancar}
             disabled={!canAdvance || saving}
-            className="w-full min-h-14 py-1.5 rounded-2xl font-bold text-[16px] text-black transition-all active:scale-95 disabled:opacity-40"
-            style={{ background: selectedAccent }}
+            className="w-full min-h-14 py-1.5 rounded-2xl font-bold text-[16px] bg-ios-gold text-sobre-destaque active:scale-[0.98] transition-transform disabled:bg-white/8 disabled:text-ios-text-secondary"
           >
             {saving ? 'Salvando...' : step === 'servicos' && services.length === 0 ? 'Pular por agora' : 'Próximo'}
           </button>
@@ -524,8 +500,7 @@ export function Onboarding() {
           <button
             onClick={handleFinish}
             disabled={saving || revisandoContatos}
-            className="w-full min-h-14 py-1.5 rounded-2xl font-bold text-[16px] text-black transition-all active:scale-95 disabled:opacity-60"
-            style={{ background: selectedAccent }}
+            className="w-full min-h-14 py-1.5 rounded-2xl font-bold text-[16px] bg-ios-gold text-sobre-destaque active:scale-[0.98] transition-transform disabled:bg-white/8 disabled:text-ios-text-secondary"
           >
             {saving ? 'Salvando...' : revisandoContatos ? 'Importe ou cancele os contatos acima' : 'Começar a usar'}
           </button>

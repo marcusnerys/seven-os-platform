@@ -115,9 +115,21 @@ export function agoraEmSaoPaulo(): { dia: string; minutos: number } {
  * era gravado errado, e o WhatsApp recebia um número que não existe.
  */
 export function digitosTelefoneBR(raw: string): string {
-  let d = String(raw ?? '').replace(/\D/g, '').replace(/^0+/, '');
+  const crus = String(raw ?? '').replace(/\D/g, '');
+  let d = crus.replace(/^0+/, '');
   if (d.length >= 12 && d.startsWith('55')) d = d.slice(2);
+  // "015 11 91234-5678": zero, operadora de longa distância e só então o DDD.
+  else if (/^0[1-9]/.test(crus) && (d.length === 12 || d.length === 13)) d = d.slice(2);
   return d.replace(/^0+/, '');
+}
+
+/** Número de outro país: "+1 415...", "00351...". */
+export const ehInternacional = (raw: string): boolean => /^\s*(\+|00)(?!55)/.test(String(raw ?? ''));
+
+/** Telefone para ler na tela. O que não é número brasileiro completo sai como foi gravado. */
+export function mostrarTelefone(raw: string): string {
+  const n = ehInternacional(raw) ? 0 : digitosTelefoneBR(raw).length;
+  return n === 10 || n === 11 ? formatarTelefoneBR(digitosTelefoneBR(raw)) : String(raw ?? '').trim();
 }
 
 /**
@@ -130,6 +142,9 @@ export function digitosTelefoneBR(raw: string): string {
  */
 export function formatarTelefoneBR(raw: string): string {
   const texto = String(raw ?? '');
+  // De outro país fica como veio. "+55" digitado aos poucos também espera
+  // ficar completo: antes disso não dá para saber se 55 é o país ou o DDD.
+  if (ehInternacional(texto) || (/^\s*\+/.test(texto) && texto.replace(/\D/g, '').length < 12)) return texto.trimStart();
   const digitado = texto.trimStart().startsWith('(');
   const d = (digitado ? texto.replace(/\D/g, '') : digitosTelefoneBR(texto)).slice(0, 11);
   if (d.length <= 2) return d ? `(${d}` : '';

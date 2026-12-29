@@ -22,7 +22,9 @@ export interface SupabaseErrorInfo {
 
 export function handleSupabaseError(error: unknown, operationType: OperationType, path: string | null): never {
   const errInfo: SupabaseErrorInfo = {
-    error: error instanceof Error ? error.message : String(error),
+    // Erro do banco é um objeto comum, não um Error: String() dava
+    // "[object Object]" e o registro não dizia o que tinha falhado.
+    error: (error as { message?: string } | null)?.message ?? String(error),
     operationType,
     path,
   };
