@@ -59,8 +59,8 @@ export function FixosParcelados() {
     <GlassCard className="p-5 border-none rounded-[22px] flex flex-col gap-3">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="text-[15px] font-bold text-ios-text-primary">Fixos e parcelados</p>
-          <p className="text-[12px] text-ios-text-secondary">
+          <p className="text-[17px] font-semibold text-ios-text-primary">Fixos e parcelados</p>
+          <p className="text-[14px] text-ios-text-secondary">
             {itens.length ? `${reais(porMes)} comprometidos por mês` : 'Aluguel, contas, escola, compras em parcelas'}
           </p>
         </div>
@@ -70,15 +70,15 @@ export function FixosParcelados() {
         <ul className="flex flex-col divide-y divide-ios-border">
           {comSituacao.map(({ r, s }) => (
             <li key={r.id} className={cn('flex items-center gap-3 py-2.5', !s.ativo && 'opacity-50')}>
-              <span className="w-9 h-9 rounded-xl bg-ios-gold/15 text-ios-gold flex items-center justify-center shrink-0">
-                {r.tipo === 'fixo' ? <Repeat size={17} /> : <CreditCard size={17} />}
+              <span className="text-ios-text-secondary shrink-0">
+                {r.tipo === 'fixo' ? <Repeat size={20} /> : <CreditCard size={20} />}
               </span>
               <div className="flex-1 min-w-0">
-                <p className="text-[14px] font-semibold text-ios-text-primary truncate">{r.descricao}</p>
-                <p className="text-[12px] text-ios-text-secondary truncate">{s.texto}</p>
+                <p className="text-[16px] font-semibold text-ios-text-primary truncate">{r.descricao}</p>
+                <p className="text-[14px] text-ios-text-secondary truncate">{s.texto}</p>
               </div>
-              <span className="text-[14px] font-semibold text-ios-text-primary shrink-0">{reais(r.valor)}</span>
-              <button onClick={() => remover(r)} aria-label={`Remover ${r.descricao}`} className="w-9 h-9 -mr-2 rounded-full flex items-center justify-center text-ios-text-secondary shrink-0">
+              <span className="text-[16px] font-semibold tabular-nums text-ios-text-primary shrink-0">{reais(r.valor)}</span>
+              <button onClick={() => remover(r)} aria-label={`Remover ${r.descricao}`} className="w-11 h-11 -mr-3 rounded-full flex items-center justify-center text-ios-text-secondary shrink-0">
                 <X size={16} />
               </button>
             </li>

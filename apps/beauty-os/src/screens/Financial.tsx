@@ -383,11 +383,11 @@ export default function Financial() {
             exit={{ opacity: 0 }}
             className="fixed inset-0 z-[115] bg-ios-bg flex flex-col"
           >
-            <div className="flex items-center justify-between p-6 pt-10 border-b border-white/8">
+            <div className="flex items-center justify-between px-5 pt-5 pb-4 border-b border-ios-border">
               <div>
-                <h2 className="text-[18px] font-bold text-white">Extrato lido</h2>
-                <p className="text-[12px] text-ios-text-secondary mt-0.5">
-                  {parsedTxs.filter(t => t.selected).length} de {parsedTxs.length} selecionadas
+                <h2 className="text-[22px] leading-[1.2] font-bold text-ios-text-primary">Confira o extrato</h2>
+                <p className="text-[14px] text-ios-text-secondary mt-0.5">
+                  {parsedTxs.filter(t => t.selected).length} de {parsedTxs.length} vão entrar
                 </p>
               </div>
               <button onClick={fecharRevisao} disabled={isImporting} aria-label="Fechar" className="w-11 h-11 -mr-2 flex items-center justify-center rounded-full text-ios-text-secondary disabled:opacity-40">
@@ -395,35 +395,38 @@ export default function Financial() {
               </button>
             </div>
 
-            <div className="flex-1 overflow-y-auto px-5 py-4 flex flex-col gap-2">
+            <div className="flex-1 overflow-y-auto px-5 divide-y divide-ios-border">
               {parsedTxs.map((tx, i) => (
                 <button
                   key={i}
+                  type="button"
+                  role="checkbox"
+                  aria-checked={tx.selected}
                   onClick={() => setParsedTxs(prev => prev.map((t, idx) => idx === i ? { ...t, selected: !t.selected } : t))}
                   className={cn(
-                    "flex items-center gap-3 p-3 rounded-2xl border text-left transition-all active:scale-[0.98]",
-                    tx.selected ? "bg-white/5 border-white/10" : "bg-transparent border-white/5 opacity-40"
+                    "w-full flex items-center gap-3 py-3 text-left active:opacity-70",
+                    !tx.selected && "opacity-60"
                   )}
                 >
                   <div className="shrink-0 text-ios-text-secondary">
-                    {tx.selected ? <CheckSquare size={18} className="text-ios-gold" /> : <Square size={18} />}
+                    {tx.selected ? <CheckSquare size={20} className="text-ios-gold" /> : <Square size={20} />}
                   </div>
                   <div className="flex-1 min-w-0">
-                    <p className="text-[13px] font-semibold text-white truncate">{tx.description}</p>
-                    <p className="text-[12px] text-ios-text-secondary mt-0.5">
+                    <p className="text-[16px] font-semibold text-ios-text-primary truncate">{tx.description}</p>
+                    <p className="text-[14px] text-ios-text-secondary mt-0.5">
                       {tx.category} · {tx.date.split('-').reverse().join('/')}
                       {tx.jaLancada && <span className="text-ios-gold"> · já lançada</span>}
                     </p>
                   </div>
-                  <span className={cn("text-[14px] font-bold shrink-0", tx.type === 'revenue' ? "text-entrou" : "text-perigo")}>
+                  <span className={cn("text-[16px] font-semibold tabular-nums shrink-0", tx.type === 'revenue' ? "text-entrou" : "text-ios-text-primary")}>
                     {reais(tx.type === 'revenue' ? tx.amount : -tx.amount, true)}
                   </span>
                 </button>
               ))}
             </div>
 
-            <div className="p-5 border-t border-white/8 flex gap-3">
-              <Button variant="ghost" className="flex-1 min-h-12 py-1.5" disabled={isImporting} onClick={fecharRevisao}>
+            <div className="p-5 border-t border-ios-border flex gap-3">
+              <Button variant="secondary" className="flex-1 min-h-12 py-1.5" disabled={isImporting} onClick={fecharRevisao}>
                 Cancelar
               </Button>
               <Button

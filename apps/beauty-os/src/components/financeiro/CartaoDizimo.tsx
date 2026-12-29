@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Check, HandHeart, Settings2 } from 'lucide-react';
+import { Check, Settings2 } from 'lucide-react';
 import { useStore } from '../../lib/store';
 import { dataLocal, reais } from '../../lib/utils';
 import { dizimo, type Periodo } from '../../lib/financeiro';
@@ -60,12 +60,11 @@ export function CartaoDizimo({ periodo }: { periodo: Periodo }) {
     <GlassCard className="p-5 border-none rounded-[22px] flex flex-col gap-3">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <HandHeart size={18} className="text-ios-gold" />
-          <span className="text-[15px] font-bold text-ios-text-primary">Dízimo</span>
-          <span className="text-[12px] text-ios-text-secondary">{pct.toLocaleString('pt-BR')}% das receitas</span>
+          <span className="text-[17px] font-semibold text-ios-text-primary">Dízimo</span>
+          <span className="text-[14px] text-ios-text-secondary">{pct.toLocaleString('pt-BR')}% das receitas</span>
         </div>
         {ehDono && (
-          <button onClick={() => setAjustando(v => !v)} aria-label="Ajustar dízimo" className="w-9 h-9 -mr-2 rounded-full flex items-center justify-center text-ios-text-secondary">
+          <button onClick={() => setAjustando(v => !v)} aria-label="Ajustar dízimo" className="w-11 h-11 -mr-3 rounded-full flex items-center justify-center text-ios-text-secondary">
             <Settings2 size={17} />
           </button>
         )}
