@@ -21,10 +21,11 @@ export function Logo({ className, size = 'md' }: LogoProps) {
         <span className="text-ios-text-primary text-5xl">Les#</span>
         <span className="text-ios-gold text-5xl">@not</span>
       </div>
-      <div className="w-full h-[1px] bg-ios-gold my-2 opacity-80" />
+      {/* No tamanho pequeno a assinatura tinha 5px de altura: ninguém lia. */}
+      {size !== 'sm' && <><div className="w-full h-[1px] bg-ios-gold my-2 opacity-80" />
       <div className="font-futuristic text-[11px] uppercase tracking-[0.2em] text-ios-gold opacity-80">
         Automatize. Organize. Prospere.
-      </div>
+      </div></>}
     </div>
   );
 }

@@ -34,48 +34,43 @@ export default function BottomNav({ activeTab, onTabChange }: BottomNavProps) {
   ].filter(tab => podeAbrirAba({ papel, areas }, tab.id));
 
   return (
-    <div className="w-full relative @container">
-      <div className="bg-ios-surface/95 backdrop-blur-[24px] border border-ios-border rounded-[28px] h-[82px] px-1 shadow-[0_20px_40px_rgba(0,0,0,0.25)] flex items-center justify-around relative">
+    <nav aria-label="Principal" className="w-full @container bg-ios-surface border-t border-ios-border pb-[env(safe-area-inset-bottom)]">
+      <div className="mx-auto max-w-xl min-h-16 px-1 flex items-center justify-around">
         {tabs.map((tab) => {
           const Icon = tab.icon;
           const isActive = activeTab === tab.id;
 
           if (tab.isAction) {
             return (
-              <div key={tab.id} className="relative w-14 shrink-0 mb-4 flex flex-col items-center justify-center">
-                <button
-                  onClick={() => setIsVoiceActive(true)}
-                  className="w-14 h-14 rounded-full flex items-center justify-center shadow-[0_8px_20px_var(--color-ios-gold-30,rgba(212,175,55,0.3))] active:scale-90 transition-all border border-white/20 z-20"
-                  style={{ background: 'linear-gradient(135deg, var(--color-ios-gold), color-mix(in srgb, var(--color-ios-gold) 70%, #000))', color: '#111214' }}
-                >
-                  <Icon size={28} strokeWidth={2.5} />
-                </button>
-              </div>
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setIsVoiceActive(true)}
+                aria-label="Falar com o assistente"
+                className="w-12 h-12 shrink-0 mx-1 rounded-full flex items-center justify-center bg-ios-gold text-[#0B0B0D] active:scale-95 transition-transform"
+              >
+                <Icon size={24} />
+              </button>
             );
           }
 
           return (
             <button
               key={tab.id}
+              type="button"
               onClick={() => onTabChange(tab.id)}
+              aria-current={isActive ? 'page' : undefined}
               className={cn(
-                "flex flex-col items-center justify-center gap-1 transition-all duration-300 grow min-w-[min(44px,13%)]",
-                isActive ? "text-ios-gold" : "text-ios-text-secondary"
+                "flex flex-col items-center justify-center gap-1 min-h-14 grow basis-0 min-w-[min(44px,13%)] transition-colors",
+                isActive ? "text-ios-text-primary" : "text-ios-text-secondary"
               )}
             >
-              <div className="relative">
-                <Icon 
-                  size={24} 
-                  strokeWidth={isActive ? 2.5 : 2} 
-                  fill={isActive ? "currentColor" : "none"} 
-                  className={cn("transition-transform", isActive && "scale-110")}
-                />
-              </div>
-              <span className="text-[10px] font-medium tracking-tight max-w-full truncate @max-[250px]:sr-only">{tab.label}</span>
+              <Icon size={23} strokeWidth={isActive ? 2.4 : 1.8} />
+              <span className={cn("text-[12px] leading-4 max-w-full truncate @max-[250px]:sr-only", isActive ? "font-semibold" : "font-medium")}>{tab.label}</span>
             </button>
           );
         })}
       </div>
-    </div>
+    </nav>
   );
 }

@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Permanent+Marker&family=Orbitron:wght@400;700&family=JetBrains+Mono:wght@400;500&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..700&family=Permanent+Marker&family=Orbitron:wght@400;700&family=JetBrains+Mono:wght@400;500&display=swap');
 @import "tailwindcss";
 
 @theme {
@@ -8,18 +8,24 @@
   --color-ios-cyan: #00E6FF;
   --color-ios-text-primary: #F5F5F7;
   --color-ios-text-secondary: #8E8E93;
-  --color-ios-border: rgba(255, 255, 255, 0.06);
+  --color-ios-border: rgba(255, 255, 255, 0.08);
   --color-ios-glass: rgba(255, 255, 255, 0.04);
   
+  /* Entrou, saiu e erro. A cor do negócio fica para ação, seleção e "agora". */
+  --color-entrou: #4CC38A;
+  --color-perigo: #FF7B7B;
+  /* A cor do negócio quando ela é letra: no tema claro, escurecida. */
+  --color-destaque-texto: var(--color-ios-gold);
+
   --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   --font-display: "SF Pro Display", "Inter", sans-serif;
   --font-brush: "Permanent Marker", cursive;
   --font-futuristic: "Orbitron", sans-serif;
   
-  --tracking-tightest: -0.05em;
+  --tracking-tightest: -0.025em;
   --tracking-ios: 0.02em;
   
-  --radius-ios: 22px; /* Explicit requirement */
+  --radius-ios: 18px;
 }
 
 @layer base {
@@ -31,6 +37,17 @@
   
   h1, h2, h3 {
     @apply tracking-tightest;
+    text-wrap: balance;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-ios-gold);
+    outline-offset: 2px;
+  }
+
+  ::placeholder {
+    color: var(--color-ios-text-secondary);
+    opacity: 1;
   }
 
   /* Com letra grande o texto apertava o ícone até ele sumir. */
@@ -41,15 +58,7 @@
 
 @layer components {
   .card-immersive {
-    @apply bg-ios-surface border border-ios-border rounded-ios shadow-[0_8px_24px_rgba(0,0,0,0.2)];
-  }
-
-  .card-gold-immersive {
-    @apply bg-linear-to-br from-ios-surface to-[#25252A] border border-ios-border border-l-[3px] border-l-ios-gold rounded-ios;
-  }
-
-  .kpi-card-immersive {
-    @apply bg-ios-glass border border-ios-border rounded-[18px];
+    @apply bg-ios-surface rounded-ios;
   }
 
   .glass-nav {
@@ -78,4 +87,16 @@
 }
 .custom-scrollbar::-webkit-scrollbar-thumb:hover {
   background: rgba(212, 175, 55, 0.5);
+}
+
+/* A cor do negócio é escolhida para botão. Como letra sobre branco, dourado e
+   ciano ficam ilegíveis (contraste perto de 2): no tema claro o texto usa a
+   versão escurecida, num lugar só. */
+.text-ios-gold { color: var(--color-destaque-texto); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }

@@ -25,7 +25,7 @@ const paraData = (iso: string) => {
   return new Date(Date.UTC(a, m - 1, d || 1));
 };
 const paraIso = (d: Date) => d.toISOString().slice(0, 10);
-const somarDias = (iso: string, n: number) => {
+export const somarDias = (iso: string, n: number) => {
   const d = paraData(iso);
   d.setUTCDate(d.getUTCDate() + n);
   return paraIso(d);

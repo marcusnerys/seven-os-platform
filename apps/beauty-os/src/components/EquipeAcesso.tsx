@@ -108,7 +108,7 @@ export function EntrarComCodigo({ codigoInicial = '', aoEntrar }: { codigoInicia
       <label className="flex flex-col gap-1.5 text-[13px] text-ios-text-secondary">
         Código do convite
         <input
-          className="h-12 px-4 rounded-xl bg-ios-bg border border-ios-border text-ios-text-primary text-[18px] tracking-[0.2em] font-mono uppercase focus:outline-none focus:border-ios-gold/50"
+          className="h-12 px-4 rounded-xl bg-ios-bg border border-ios-border text-ios-text-primary text-[18px] font-mono focus:outline-none focus:border-ios-gold/50"
           value={codigo}
           onChange={e => { setCodigo(e.target.value); void conferir(e.target.value); }}
           placeholder="ABCDE-12345"
@@ -235,7 +235,7 @@ export function EquipeAcesso() {
       )}
 
       <section className="flex flex-col gap-2">
-        <h3 className="text-[11px] font-bold uppercase tracking-widest text-ios-text-secondary px-1">Pessoas com acesso</h3>
+        <h3 className="text-[13px] font-medium text-ios-text-secondary px-1">Pessoas com acesso</h3>
         {membros.map(m => (
           <div key={m.user_id} className="flex items-center gap-3 p-3 rounded-2xl bg-ios-bg border border-ios-border">
             <div className="flex-1 min-w-0">
@@ -256,7 +256,7 @@ export function EquipeAcesso() {
 
       {ehDono && (
         <section className="flex flex-col gap-2">
-          <h3 className="text-[11px] font-bold uppercase tracking-widest text-ios-text-secondary px-1">Convites em aberto</h3>
+          <h3 className="text-[13px] font-medium text-ios-text-secondary px-1">Convites em aberto</h3>
           {convites.length === 0 && <p className="text-[13px] text-ios-text-secondary px-1">Nenhum. Os convites valem por 7 dias e uma pessoa só.</p>}
           {convites.map(c => (
             <div key={c.codigo} className="flex items-center gap-3 p-3 rounded-2xl bg-ios-bg border border-ios-border">

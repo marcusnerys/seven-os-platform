@@ -148,8 +148,8 @@ export function PainelImportacao() {
           andamento.length
             ? 'bg-ios-surface border-ios-border text-ios-text-primary'
             : prontos.length
-              ? 'bg-emerald-700 border-emerald-600 text-white'
-              : 'bg-red-600 border-red-500 text-white'
+              ? 'bg-emerald-700 border-emerald-600 text-[#fff]'
+              : 'bg-red-600 border-red-500 text-[#fff]'
         )}
       >
         {andamento.length ? <Loader2 size={16} className="animate-spin text-ios-gold shrink-0" />
@@ -180,8 +180,8 @@ function LinhaImportacao({ item, aoRemover, aoLerOffline }: { item: Importacao; 
       <div className="flex items-center gap-3">
         <span className={cn(
           'w-9 h-9 rounded-xl flex items-center justify-center shrink-0',
-          item.status === 'pronto' ? 'bg-emerald-700 text-white'
-            : item.status === 'erro' ? 'bg-red-600 text-white'
+          item.status === 'pronto' ? 'bg-emerald-700 text-[#fff]'
+            : item.status === 'erro' ? 'bg-red-600 text-[#fff]'
             : 'bg-ios-gold/15 text-ios-gold'
         )}>
           {item.status === 'pronto' ? <Check size={18} /> : item.status === 'erro' ? <AlertCircle size={18} /> : <FileText size={18} />}

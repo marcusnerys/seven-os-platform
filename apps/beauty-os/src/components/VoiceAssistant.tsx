@@ -443,10 +443,10 @@ export function VoiceAssistant() {
                   >
                     {/* Cor sólida com texto branco ou preto: lê bem no tema claro e no escuro. */}
                     <span className={cn(
-                      'self-start flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider',
-                      tipoResultado === 'erro' && 'bg-red-600 text-white',
+                      'self-start flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[13px] font-medium ',
+                      tipoResultado === 'erro' && 'bg-red-600 text-[#fff]',
                       (tipoResultado === 'pergunta' || tipoResultado === 'confirmar') && 'bg-amber-400 text-[#111214]',
-                      tipoResultado === 'feito' && 'bg-emerald-700 text-white'
+                      tipoResultado === 'feito' && 'bg-emerald-700 text-[#fff]'
                     )}>
                       {tipoResultado === 'erro' && <><AlertCircle size={13} /> Não deu certo</>}
                       {tipoResultado === 'pergunta' && <><HelpCircle size={13} /> Falta um detalhe</>}
@@ -457,7 +457,7 @@ export function VoiceAssistant() {
                       const membro = membroDaAcao(result.action);
                       return (
                         <span className="flex items-center gap-2 text-[12px] text-ios-text-secondary">
-                          <span className="w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-bold text-white" style={{ background: membro.cor }}>{membro.nome[0]}</span>
+                          <span className="w-6 h-6 rounded-full flex items-center justify-center text-[12px] font-bold text-white" style={{ background: membro.cor }}>{membro.nome[0]}</span>
                           {membro.nome} · {membro.cargo}
                         </span>
                       );
@@ -475,7 +475,7 @@ export function VoiceAssistant() {
                         <button
                           type="button"
                           onClick={confirmarExclusao}
-                          className="flex-1 min-h-12 py-1.5 rounded-xl bg-red-600 text-white text-[15px] font-bold flex items-center justify-center gap-2"
+                          className="flex-1 min-h-12 py-1.5 rounded-xl bg-red-600 text-[#fff] text-[15px] font-bold flex items-center justify-center gap-2"
                         >
                           <Trash2 size={17} /> Excluir
                         </button>

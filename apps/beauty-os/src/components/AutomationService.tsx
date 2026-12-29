@@ -130,16 +130,16 @@ export function AutomationService() {
                 {pendingBirthdays.slice(0, 2).map(c => (
                   <div key={c.id} className="flex items-center justify-between px-2 py-1">
                     <span className="text-[13px] text-white/80 font-medium">{c.name}</span>
-                    <span className="text-[11px] text-ios-text-secondary">{c.phone}</span>
+                    <span className="text-[12px] text-ios-text-secondary">{c.phone}</span>
                   </div>
                 ))}
                 {pendingBirthdays.length > 2 && (
-                  <p className="text-[11px] text-ios-gold font-medium px-2 italic">+ {pendingBirthdays.length - 2} {vertical.clientGender === 'f' ? 'outras' : 'outros'} {vertical.clientNounPlural.toLowerCase()}</p>
+                  <p className="text-[12px] text-ios-gold font-medium px-2 italic">+ {pendingBirthdays.length - 2} {vertical.clientGender === 'f' ? 'outras' : 'outros'} {vertical.clientNounPlural.toLowerCase()}</p>
                 )}
               </div>
 
               <div className="flex gap-3 mt-1">
-                <Button onClick={handleSendAll} className="flex-1 min-h-12 py-1.5 shadow-lg shadow-ios-gold/20 font-bold">
+                <Button onClick={handleSendAll} className="flex-1 min-h-12 py-1.5 font-bold">
                   <MessageCircle size={18} className="mr-2" />
                   {pendingBirthdays.length > 1 ? 'Próximo Parabéns' : 'Enviar Parabéns'}
                 </Button>

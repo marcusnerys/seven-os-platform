@@ -1,10 +1,9 @@
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { GlassCard, Modal, Button, Toast, Input } from '../components/UI';
-import { Logo } from '../components/Logo';
-import { PieChart, Pie, Cell, ResponsiveContainer, AreaChart, Area } from 'recharts';
-import { ChevronDown, Plus, Trash2, TrendingUp, TrendingDown, X, FileUp, CheckSquare, Square } from 'lucide-react';
-import { cn, dataLocal } from '../lib/utils';
+import { Modal, Button, Toast, Input, Cabecalho } from '../components/UI';
+import { EntradasPorDia } from '../components/financeiro/EntradasPorDia';
+import { Plus, Trash2, ArrowDownLeft, ArrowUpRight, X, FileUp, CheckSquare, Square } from 'lucide-react';
+import { cn, dataLocal, reais } from '../lib/utils';
 import { useStore } from '../lib/store';
 import { type ParsedTransaction } from '../lib/ocr';
 import { useImportacoes } from '../lib/importacoes';
@@ -20,7 +19,6 @@ export default function Financial() {
   const [tipoPeriodo, setTipoPeriodo] = useState<TipoPeriodo>('mes');
   const [referencia, setReferencia] = useState(dataLocal());
   const [activeSegment, setActiveSegment] = useState<'resumo' | 'receitas' | 'despesas'>('resumo');
-  const [hoverCategory, setHoverCategory] = useState<string | null>(null);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isFabOpen, setIsFabOpen] = useState(false);
   // Leituras de extrato cujos lançamentos estão na revisão agora.
@@ -176,22 +174,12 @@ export default function Financial() {
   const totalExpenses = doPeriodo.filter(t => t.type === 'expense').reduce((acc, curr) => acc + curr.amount, 0);
   const netProfit = totalRevenue - totalExpenses;
 
-  // Um ponto por dia (por mês, no ano), em ordem de data. O gráfico antigo
-  // ligava cada lançamento solto na ordem em que entrou: com um extrato
-  // importado virava uma serra que passava por cima do texto do cartão.
-  // No período de um dia só, não há linha para desenhar.
-  const comGrafico = tipoPeriodo !== 'dia';
-  const revenueData = serie(transactions, per, 'revenue').map(value => ({ value }));
-  const expenseData = serie(transactions, per, 'expense').map(value => ({ value }));
-  const profitData = serie(transactions, per, 'saldo').map(value => ({ value }));
-
-  const CORES = ['#00E6FF', '#7B61FF', '#FF6B9D', '#FF8A5B', '#34C759', '#FFD60A'];
-  const porCategoria = doPeriodo
+  // Uma cor só: aqui a cor não separava nada que o nome da categoria e o
+  // tamanho da barra já não dissessem.
+  const porCategoria = Object.entries(doPeriodo
     .filter(t => t.type === 'expense')
-    .reduce<Record<string, number>>((acc, t) => { acc[t.category] = (acc[t.category] || 0) + t.amount; return acc; }, {});
-  const pieData = Object.entries(porCategoria)
-    .sort((x, y) => y[1] - x[1])
-    .map(([name, valor], i) => ({ name, value: Math.round((valor / totalExpenses) * 100) || 0, color: CORES[i % CORES.length] }));
+    .reduce<Record<string, number>>((acc, t) => { acc[t.category] = (acc[t.category] || 0) + t.amount; return acc; }, {}))
+    .sort((x, y) => y[1] - x[1]);
 
   // Listas por dia, do mais recente para o mais antigo.
   const DIAS_SEMANA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
@@ -208,7 +196,7 @@ export default function Financial() {
   };
 
   const apagarTransacao = async (tx: { id: string; description: string; amount: number }) => {
-    if (!confirm(`Apagar "${tx.description}" de R$ ${tx.amount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}?`)) return;
+    if (!confirm(`Apagar "${tx.description}" de ${reais(tx.amount, true)}?`)) return;
     try {
       await deleteTransaction(tx.id);
       setToast({ message: 'Lançamento apagado', type: 'success' });
@@ -218,238 +206,151 @@ export default function Financial() {
   };
 
   return (
-    <div className="flex flex-col p-6 pb-12 overflow-y-auto h-full hide-scrollbar bg-ios-bg relative">
-      {/* Header */}
-      <div className="mt-8 mb-6 shrink-0">
-        <h1 className="text-[34px] font-bold tracking-tightest text-ios-text-primary wrap-normal">Financeiro</h1>
-      </div>
+    <div className="relative h-full">
+    <div className="overflow-y-auto h-full hide-scrollbar">
+      <div className="mx-auto max-w-xl px-5 pb-28">
+      <Cabecalho titulo="Financeiro" />
 
-      {/* Segmented Control */}
-      <div className="mb-8 shrink-0">
-        <div className="flex flex-wrap p-[4px] rounded-[16px] bg-ios-surface border border-ios-border min-h-[44px]">
-          {[
-            { id: 'resumo', label: 'Resumo' },
-            { id: 'receitas', label: 'Receitas' },
-            { id: 'despesas', label: 'Despesas' },
-          ].map((tab) => (
-            <button
-              key={tab.id}
-              onClick={() => setActiveSegment(tab.id as any)}
-              className={cn(
-                "flex-1 min-w-fit px-1 text-[15px] font-semibold rounded-[12px] transition-all relative flex items-center justify-center",
-                activeSegment === tab.id ? "text-ios-gold bg-[#1E1F24]" : "text-[#8E8E93]"
-              )}
-            >
-              {tab.label}
-              {activeSegment === tab.id && (
-                <motion.div
-                   layoutId="activeSubTab"
-                   className="absolute bottom-[2px] left-1/2 -translate-x-1/2 w-[30%] h-[2px] bg-ios-gold rounded-full"
-                />
-              )}
-            </button>
-          ))}
-        </div>
-      </div>
+      <SeletorPeriodo
+        tipo={tipoPeriodo}
+        referencia={referencia}
+        aoMudar={(tipo, ref) => { setTipoPeriodo(tipo); setReferencia(ref); }}
+      />
 
-      <div className="mb-5">
-        <SeletorPeriodo
-          tipo={tipoPeriodo}
-          referencia={referencia}
-          aoMudar={(tipo, ref) => { setTipoPeriodo(tipo); setReferencia(ref); }}
-        />
+      <div role="tablist" aria-label="O que mostrar" className="flex gap-6 mt-5 mb-5 border-b border-ios-border overflow-x-auto hide-scrollbar">
+        {([['resumo', 'Resumo'], ['receitas', 'Entradas'], ['despesas', 'Saídas']] as const).map(([id, rotulo]) => (
+          <button
+            key={id}
+            role="tab"
+            aria-selected={activeSegment === id}
+            onClick={() => setActiveSegment(id)}
+            className={cn(
+              'min-h-11 -mb-px shrink-0 border-b-2 text-[16px] font-semibold transition-colors',
+              activeSegment === id ? 'border-ios-gold text-ios-text-primary' : 'border-transparent text-ios-text-secondary'
+            )}
+          >
+            {rotulo}
+          </button>
+        ))}
       </div>
 
       <div className="flex flex-col gap-5">
         <AnimatePresence mode="wait">
           {activeSegment === 'resumo' && (
-            <motion.div
-              key="resumo"
-              initial={{ opacity: 0, x: -20 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: 20 }}
-              className="flex flex-col gap-5"
-            >
-              <GlassCard className="p-5 flex flex-col overflow-hidden border-none rounded-[22px]">
-                <span className="text-[14px] font-medium text-ios-text-secondary">Receitas</span>
-                <p className="text-[28px] font-bold mt-1 text-ios-text-primary">R$ {totalRevenue.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</p>
-                {comGrafico && (
-                  <div className="h-[64px] mt-3 -mx-1">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <AreaChart data={revenueData} margin={{ top: 4, right: 4, bottom: 4, left: 4 }}>
-                        <defs>
-                          <linearGradient id="colorAccent" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="0%" stopColor="var(--color-ios-gold)" stopOpacity={0.25}/>
-                            <stop offset="100%" stopColor="var(--color-ios-gold)" stopOpacity={0}/>
-                          </linearGradient>
-                        </defs>
-                        <Area type="monotone" dataKey="value" stroke="var(--color-ios-gold)" strokeWidth={2.5} fill="url(#colorAccent)" strokeLinecap="round" isAnimationActive={false} />
-                      </AreaChart>
-                    </ResponsiveContainer>
-                  </div>
-                )}
-              </GlassCard>
+            <motion.div key="resumo" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.1 }} className="flex flex-col gap-6">
+              <section>
+                <p className="text-[15px] text-ios-text-secondary">{netProfit < 0 ? 'Faltou' : 'Sobrou'}</p>
+                <p className={cn('text-[36px] leading-[42px] font-bold tabular-nums tracking-tightest', netProfit < 0 ? 'text-perigo' : 'text-ios-text-primary')}>{reais(Math.abs(netProfit), true)}</p>
+                <dl className="mt-4 grid grid-cols-[repeat(auto-fit,minmax(130px,1fr))] gap-x-4 gap-y-3">
+                  {([['Entrou', totalRevenue, 'text-entrou'], ['Saiu', totalExpenses, 'text-ios-text-primary']] as const).map(([rotulo, valor, cor]) => (
+                    <div key={rotulo}>
+                      <dt className="text-[14px] text-ios-text-secondary">{rotulo}</dt>
+                      <dd className={cn('text-[20px] font-semibold tabular-nums', cor)}>{reais(valor, true)}</dd>
+                      {/* Os dois traços na mesma escala: dá para comparar sem ler. */}
+                      <div className="h-1 mt-1.5 rounded-full bg-white/8 overflow-hidden" aria-hidden="true">
+                        <div className={cn('h-full rounded-full', rotulo === 'Entrou' ? 'bg-entrou' : 'bg-white/60')} style={{ width: `${(valor / Math.max(totalRevenue, totalExpenses, 1)) * 100}%` }} />
+                      </div>
+                    </div>
+                  ))}
+                </dl>
+              </section>
 
-              <div className="grid grid-cols-2 gap-4">
-                <GlassCard className="p-4 flex flex-col overflow-hidden border-none rounded-[22px]">
-                  <span className="text-[13px] font-medium text-ios-text-secondary">Despesas</span>
-                  <p className="text-[18px] font-bold mt-1 text-ios-text-primary">R$ {totalExpenses.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</p>
-                  {comGrafico && <div className="h-[44px] mt-3 -mx-1">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <AreaChart data={expenseData} margin={{ top: 3, right: 3, bottom: 3, left: 3 }}>
-                        <Area type="monotone" dataKey="value" stroke="#E6C08B" strokeWidth={2} fill="transparent" isAnimationActive={false} />
-                      </AreaChart>
-                    </ResponsiveContainer>
-                  </div>}
-                </GlassCard>
+              {tipoPeriodo !== 'dia' && <EntradasPorDia periodo={per} valores={serie(transactions, per, 'revenue')} />}
 
-                <GlassCard className="p-4 flex flex-col overflow-hidden border-none rounded-[22px]">
-                  <span className="text-[13px] font-medium text-ios-text-secondary">{vertical.hasScheduling ? 'Lucro líquido' : 'Saldo'}</span>
-                  <p className={cn('text-[18px] font-bold mt-1', netProfit < 0 ? 'text-red-400' : 'text-ios-text-primary')}>R$ {netProfit.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</p>
-                  {comGrafico && <div className="h-[44px] mt-3 -mx-1">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <AreaChart data={profitData} margin={{ top: 3, right: 3, bottom: 3, left: 3 }}>
-                        <Area type="monotone" dataKey="value" stroke="var(--color-ios-gold)" strokeWidth={2} fill="transparent" isAnimationActive={false} />
-                      </AreaChart>
-                    </ResponsiveContainer>
-                  </div>}
-                </GlassCard>
-              </div>
+              {porCategoria.length > 0 && (
+                <section>
+                  <h2 className="text-[17px] font-semibold text-ios-text-primary mb-3">Para onde foi</h2>
+                  <ul className="flex flex-col gap-3">
+                    {porCategoria.map(([nome, valor]) => (
+                      <li key={nome}>
+                        <div className="flex justify-between gap-3 text-[15px]">
+                          <span className="min-w-0 truncate text-ios-text-primary">{nome}</span>
+                          <span className="shrink-0 tabular-nums text-ios-text-secondary">
+                            <span className="font-semibold text-ios-text-primary">{reais(valor)}</span> · {Math.round((valor / totalExpenses) * 100)}%
+                          </span>
+                        </div>
+                        <div className="h-1.5 mt-1.5 rounded-full bg-white/8 overflow-hidden" aria-hidden="true">
+                          <div className="h-full rounded-full bg-white/60" style={{ width: `${(valor / porCategoria[0][1]) * 100}%` }} />
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
 
               <CartaoDizimo periodo={per} />
               <FixosParcelados />
 
-              {pieData.length > 0 && (
-                <div className="flex flex-col gap-6 mt-4">
-                  <h3 className="text-[20px] font-bold text-ios-text-primary">Categorias de despesas</h3>
-                  <div className="flex items-center gap-8">
-                    <div className="w-[140px] h-[140px] relative">
-                      <ResponsiveContainer width="100%" height="100%">
-                        <PieChart>
-                          <Pie
-                            data={pieData}
-                            innerRadius={44}
-                            outerRadius={66}
-                            paddingAngle={2}
-                            dataKey="value"
-                            stroke="none"
-                            onMouseEnter={(_, index) => setHoverCategory(pieData[index].name)}
-                            onMouseLeave={() => setHoverCategory(null)}
-                          >
-                            {pieData.map((entry, index) => (
-                              <Cell
-                                key={`cell-${index}`}
-                                fill={entry.color}
-                                opacity={hoverCategory === null || hoverCategory === entry.name ? 1 : 0.3}
-                              />
-                            ))}
-                          </Pie>
-                        </PieChart>
-                      </ResponsiveContainer>
-                    </div>
-
-                    <div className="flex-1 flex flex-col gap-4">
-                      {pieData.map((item, i) => (
-                        <div key={i} className="flex items-center justify-between">
-                          <div className="flex items-center gap-3">
-                            <div className="w-[10px] h-[10px] rounded-full" style={{ backgroundColor: item.color }} />
-                            <span className="text-[15px] font-medium text-[#8E8E93]">{item.name}</span>
-                          </div>
-                          <span className="text-[13px] font-bold text-ios-text-primary">{item.value}%</span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              )}
             </motion.div>
           )}
 
           {(activeSegment === 'receitas' || activeSegment === 'despesas') && (
-            <motion.div
-              key={activeSegment}
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -20 }}
-              className="flex flex-col gap-4"
-            >
+            <motion.div key={activeSegment} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.1 }} className="flex flex-col gap-6">
               {listaPorDia(activeSegment === 'receitas' ? 'revenue' : 'expense').map(([dia, doDia]) => (
-                <div key={dia} className="flex flex-col gap-2">
-                  <div className="flex items-center justify-between px-1">
-                    <span className="text-[12px] font-bold uppercase tracking-wider text-ios-text-secondary">{rotuloDoDia(dia)}</span>
-                    <span className="text-[12px] font-semibold text-ios-text-secondary">
-                      R$ {doDia.reduce((n, t) => n + t.amount, 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
-                    </span>
+                <section key={dia}>
+                  <div className="flex items-baseline justify-between gap-3 text-[14px] text-ios-text-secondary pb-1">
+                    <h2 className="font-medium tracking-normal">{rotuloDoDia(dia)}</h2>
+                    <span className="tabular-nums">{reais(doDia.reduce((n, t) => n + t.amount, 0), true)}</span>
                   </div>
-                  {doDia.map(tx => (
-                    <GlassCard key={tx.id} className="p-4 border-none rounded-[20px] flex items-center justify-between gap-3">
-                      <div className="flex flex-col gap-1 min-w-0">
-                        <span className="text-[15px] font-bold text-ios-text-primary truncate">{tx.description || tx.category}</span>
-                        <span className="text-[12px] text-ios-text-secondary truncate">{tx.category}</span>
-                      </div>
-                      <div className="flex items-center gap-2 shrink-0">
-                        <span className={cn("text-[15px] font-bold", tx.type === 'revenue' ? "text-ios-gold" : "text-red-400")}>
-                          {tx.type === 'revenue' ? "+" : "-"} R$ {tx.amount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                  <ul className="card-immersive pl-4 divide-y divide-ios-border">
+                    {doDia.map(tx => (
+                      <li key={tx.id} className="flex items-center gap-2 min-h-14 py-2">
+                        <div className="flex-1 min-w-0">
+                          <p className="text-[16px] font-medium text-ios-text-primary truncate">{(tx.description || tx.category).replace(/^Conclusão: /, '')}</p>
+                          {tx.description && <p className="text-[14px] text-ios-text-secondary truncate">{tx.category}</p>}
+                        </div>
+                        <span className={cn('shrink-0 text-[16px] font-semibold tabular-nums', tx.type === 'revenue' ? 'text-entrou' : 'text-ios-text-primary')}>
+                          {reais(tx.type === 'revenue' ? tx.amount : -tx.amount, true)}
                         </span>
                         {/* Era opacity-0 com hover: invisível no celular, mas
                             clicável. Tocar perto do valor apagava o lançamento
                             na hora, sem confirmação e sem aviso. */}
-                        <button
-                          onClick={() => apagarTransacao(tx)}
-                          aria-label="Apagar lançamento"
-                          className="opacity-50 hover:opacity-100 p-2 text-red-500 transition-opacity"
-                        >
-                          <Trash2 size={16} />
+                        <button type="button" onClick={() => apagarTransacao(tx)} aria-label={`Apagar ${tx.description || tx.category}`} className="w-11 h-11 shrink-0 flex items-center justify-center text-ios-text-secondary active:text-perigo">
+                          <Trash2 size={17} />
                         </button>
-                      </div>
-                    </GlassCard>
-                  ))}
-                </div>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
               ))}
-              {doPeriodo.filter(t => t.type === (activeSegment === 'receitas' ? 'revenue' : 'expense')).length === 0 && (
-                <div className="py-20 text-center opacity-20">
-                   <p className="text-[11px] font-bold uppercase tracking-widest leading-loose">Nada lançado <br /> neste período</p>
-                </div>
+              {doPeriodo.every(t => t.type !== (activeSegment === 'receitas' ? 'revenue' : 'expense')) && (
+                <p className="py-10 text-[16px] text-ios-text-secondary">Nada lançado neste período. Toque no + para lançar ou importar um extrato.</p>
               )}
             </motion.div>
           )}
         </AnimatePresence>
       </div>
+      </div>
+      </div>
 
       {/* FAB overlay */}
       {isFabOpen && (
         <div
-          className="absolute inset-0 z-20"
+          className="absolute inset-0 z-20 bg-ios-bg/80"
           onClick={() => setIsFabOpen(false)}
         />
       )}
 
       {/* FAB Menu */}
-      <div className="absolute bottom-6 right-6 flex flex-col items-end gap-3 z-30">
+      <div className="absolute bottom-4 right-4 flex flex-col items-end gap-2 z-30">
         <AnimatePresence>
           {isFabOpen && (
             <>
               {[
-                { label: 'Add Ganho', icon: TrendingUp, color: 'bg-emerald-500/90', action: () => { setNewTx({ ...newTx, type: 'revenue' }); setIsAddModalOpen(true); setIsFabOpen(false); } },
-                { label: 'Add Gasto', icon: TrendingDown, color: 'bg-red-500/90', action: () => { setNewTx({ ...newTx, type: 'expense' }); setIsAddModalOpen(true); setIsFabOpen(false); } },
-                { label: 'Importar Extrato', icon: FileUp, color: 'bg-violet-500/90', action: () => { document.getElementById('statement-file-input')?.click(); } },
+                { label: 'Lançar entrada', icon: ArrowDownLeft, action: () => { setNewTx({ ...newTx, type: 'revenue' }); setIsAddModalOpen(true); setIsFabOpen(false); } },
+                { label: 'Lançar saída', icon: ArrowUpRight, action: () => { setNewTx({ ...newTx, type: 'expense' }); setIsAddModalOpen(true); setIsFabOpen(false); } },
+                { label: 'Importar extrato', icon: FileUp, action: () => { document.getElementById('statement-file-input')?.click(); } },
               ].map((item, i) => (
                 <motion.div
                   key={item.label}
-                  initial={{ opacity: 0, x: 20, scale: 0.8 }}
-                  animate={{ opacity: 1, x: 0, scale: 1 }}
-                  exit={{ opacity: 0, x: 20, scale: 0.8 }}
-                  transition={{ delay: i * 0.05 }}
-                  className="flex items-center gap-3"
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.14, delay: i * 0.02 }}
                 >
-                  <span className="text-[12px] font-bold text-white bg-black/60 px-3 py-1.5 rounded-full backdrop-blur-sm whitespace-nowrap">
+                  <button type="button" onClick={item.action} className="min-h-12 pl-4 pr-5 rounded-[14px] bg-ios-surface border border-white/15 shadow-lg flex items-center gap-3 text-[16px] font-semibold text-ios-text-primary active:bg-white/10">
+                    <item.icon size={20} className="text-ios-text-secondary" />
                     {item.label}
-                  </span>
-                  <button
-                    onClick={item.action}
-                    className={`w-11 h-11 rounded-full ${item.color} flex items-center justify-center text-white shadow-lg active:scale-95 transition-transform`}
-                  >
-                    <item.icon size={20} strokeWidth={2} />
                   </button>
                 </motion.div>
               ))}
@@ -458,20 +359,13 @@ export default function Financial() {
         </AnimatePresence>
 
         <button
+          type="button"
           onClick={() => setIsFabOpen(v => !v)}
-          className={`w-14 h-14 rounded-full flex items-center justify-center shadow-lg active:scale-95 transition-all duration-200 ${isFabOpen ? 'bg-white/15 border border-white/20 text-white' : 'bg-ios-gold text-ios-bg shadow-[0_10px_20px_rgba(230,192,139,0.3)]'}`}
+          aria-expanded={isFabOpen}
+          aria-label={isFabOpen ? 'Fechar' : 'Lançar'}
+          className={cn('w-14 h-14 rounded-full flex items-center justify-center shadow-lg active:scale-95 transition-transform', isFabOpen ? 'bg-ios-surface border border-white/15 text-ios-text-primary' : 'bg-ios-gold text-[#0B0B0D]')}
         >
-          <AnimatePresence mode="wait">
-            {isFabOpen ? (
-              <motion.div key="close" initial={{ opacity: 0, rotate: -90 }} animate={{ opacity: 1, rotate: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }}>
-                <X size={24} strokeWidth={2.5} />
-              </motion.div>
-            ) : (
-              <motion.div key="open" initial={{ opacity: 0, rotate: 90 }} animate={{ opacity: 1, rotate: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }}>
-                <Plus size={24} strokeWidth={2.5} />
-              </motion.div>
-            )}
-          </AnimatePresence>
+          {isFabOpen ? <X size={24} /> : <Plus size={26} strokeWidth={2.4} />}
         </button>
       </div>
 
@@ -497,12 +391,12 @@ export default function Financial() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[115] bg-black/80 backdrop-blur-xl flex flex-col"
+            className="fixed inset-0 z-[115] bg-ios-bg flex flex-col"
           >
             <div className="flex items-center justify-between p-6 pt-10 border-b border-white/8">
               <div>
                 <h2 className="text-[18px] font-bold text-white">Extrato lido</h2>
-                <p className="text-[12px] text-white/40 mt-0.5">
+                <p className="text-[12px] text-ios-text-secondary mt-0.5">
                   {parsedTxs.filter(t => t.selected).length} de {parsedTxs.length} selecionadas
                 </p>
               </div>
@@ -521,18 +415,18 @@ export default function Financial() {
                     tx.selected ? "bg-white/5 border-white/10" : "bg-transparent border-white/5 opacity-40"
                   )}
                 >
-                  <div className="shrink-0 text-white/40">
+                  <div className="shrink-0 text-ios-text-secondary">
                     {tx.selected ? <CheckSquare size={18} className="text-ios-gold" /> : <Square size={18} />}
                   </div>
                   <div className="flex-1 min-w-0">
                     <p className="text-[13px] font-semibold text-white truncate">{tx.description}</p>
-                    <p className="text-[10px] text-white/30 mt-0.5">
+                    <p className="text-[12px] text-ios-text-secondary mt-0.5">
                       {tx.category} · {tx.date.split('-').reverse().join('/')}
-                      {tx.jaLancada && <span className="text-amber-400/90"> · já lançada</span>}
+                      {tx.jaLancada && <span className="text-ios-gold"> · já lançada</span>}
                     </p>
                   </div>
-                  <span className={cn("text-[14px] font-bold shrink-0", tx.type === 'revenue' ? "text-emerald-400" : "text-red-400")}>
-                    {tx.type === 'revenue' ? '+' : '-'}R$ {tx.amount.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  <span className={cn("text-[14px] font-bold shrink-0", tx.type === 'revenue' ? "text-entrou" : "text-red-400")}>
+                    {reais(tx.type === 'revenue' ? tx.amount : -tx.amount, true)}
                   </span>
                 </button>
               ))}
@@ -543,7 +437,7 @@ export default function Financial() {
                 Cancelar
               </Button>
               <Button
-                className="flex-1 min-h-12 py-1.5 bg-violet-500 hover:bg-violet-400 border-none"
+                className="flex-1 min-h-12 py-1.5"
                 loading={isImporting}
                 disabled={!parsedTxs.some(t => t.selected)}
                 onClick={handleConfirmImport}
@@ -561,7 +455,7 @@ export default function Financial() {
           <Modal
             isOpen={isAddModalOpen}
             onClose={() => setIsAddModalOpen(false)}
-            title={newTx.type === 'revenue' ? 'Nova Receita' : 'Nova Despesa'}
+            title={newTx.type === 'revenue' ? 'Lançar entrada' : 'Lançar saída'}
             footer={
               <div className="grid grid-cols-2 gap-3">
                 <Button variant="secondary" onClick={() => setIsAddModalOpen(false)}>
@@ -579,17 +473,17 @@ export default function Financial() {
           >
             <div className="flex flex-col gap-4">
               <div className="flex flex-col gap-1">
-                <label className="text-[10px] font-bold text-ios-text-secondary uppercase px-1">Valor (R$)</label>
+                <label className="text-[13px] font-medium text-ios-text-secondary px-1">Valor (R$)</label>
                 <input
                   type="number"
                   placeholder="0,00"
-                  className="bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none"
+                  className="bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-ios-text-primary text-[16px] focus:outline-none"
                   value={newTx.amount || ''}
                   onChange={e => setNewTx({ ...newTx, amount: parseFloat(e.target.value) })}
                 />
               </div>
               <div className="flex flex-col gap-1">
-                <label className="text-[10px] font-bold text-ios-text-secondary uppercase px-1">Categoria</label>
+                <label className="text-[13px] font-medium text-ios-text-secondary px-1">Categoria</label>
                 <Input
                   list="tx-category-options"
                   placeholder={`Ex: ${(newTx.type === 'revenue' ? vertical.revenueCategories : vertical.expenseCategories).slice(0, 2).join(', ')}...`}
@@ -603,7 +497,7 @@ export default function Financial() {
                 </datalist>
               </div>
               <div className="flex flex-col gap-1">
-                <label className="text-[10px] font-bold text-ios-text-secondary uppercase px-1">Descrição</label>
+                <label className="text-[13px] font-medium text-ios-text-secondary px-1">Descrição</label>
                 <Input
                   placeholder="Descrição opcional"
                   value={newTx.description}
@@ -611,10 +505,10 @@ export default function Financial() {
                 />
               </div>
               <div className="flex flex-col gap-1">
-                <label className="text-[10px] font-bold text-ios-text-secondary uppercase px-1">Data</label>
+                <label className="text-[13px] font-medium text-ios-text-secondary px-1">Data</label>
                 <input
                   type="date"
-                  className="bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none"
+                  className="bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-ios-text-primary text-[16px] focus:outline-none"
                   value={newTx.date}
                   onChange={e => setNewTx({ ...newTx, date: e.target.value })}
                 />

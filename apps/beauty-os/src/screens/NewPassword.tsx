@@ -66,7 +66,7 @@ export default function NewPassword() {
           <Logo size="lg" />
           <div className="text-center">
             <h1 className="text-[28px] font-bold text-ios-text-primary tracking-tightest leading-tight">LESHANOT</h1>
-            <p className="text-ios-gold font-bold tracking-[4px] text-[10px] uppercase mt-1">OS</p>
+            <p className="text-ios-gold font-medium text-[13px] mt-1">OS</p>
           </div>
         </div>
 
@@ -80,7 +80,7 @@ export default function NewPassword() {
 
           <form onSubmit={salvar} className="flex flex-col gap-4">
             <div className="space-y-1">
-              <label className="text-[11px] font-bold text-ios-text-secondary uppercase px-1">Nova senha</label>
+              <label className="text-[13px] font-medium text-ios-text-secondary px-1">Nova senha</label>
               <div className="relative">
                 <Lock className="absolute left-4 top-1/2 -translate-y-1/2 text-ios-text-secondary opacity-40 z-10" size={16} />
                 <Input
@@ -102,7 +102,7 @@ export default function NewPassword() {
             </div>
 
             <div className="space-y-1">
-              <label className="text-[11px] font-bold text-ios-text-secondary uppercase px-1">Repita a senha</label>
+              <label className="text-[13px] font-medium text-ios-text-secondary px-1">Repita a senha</label>
               <div className="relative">
                 <Lock className="absolute left-4 top-1/2 -translate-y-1/2 text-ios-text-secondary opacity-40 z-10" size={16} />
                 <Input

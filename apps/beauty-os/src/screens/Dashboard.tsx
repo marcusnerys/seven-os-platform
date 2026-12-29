@@ -1,19 +1,20 @@
 import React, { useState, useRef } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
-import { GlassCard, StatusBadge, Avatar, Modal, Button, Toast } from '../components/UI';
+import { Avatar, Modal, Button, Toast, BotaoIcone } from '../components/UI';
 import { Logo } from '../components/Logo';
-import { TrendingUp, Users, DollarSign, Calendar, ChevronRight, UserPlus, PlusCircle, Gift, MessageCircle, Bell, Lightbulb, Sparkles, Camera, RotateCw, Wind, Droplets } from 'lucide-react';
-import { LineChart, Line, ResponsiveContainer } from 'recharts';
+import { FitaDoDia } from '../components/agenda/FitaDoDia';
+import { MessageCircle, Bell, Camera, RotateCw, CalendarPlus, UserPlus, ArrowDownLeft, ArrowUpRight, ChevronRight } from 'lucide-react';
 import { resolveMessage, openWhatsApp } from '../lib/whatsapp';
-import { cn, dataLocal, ehAniversarioHoje } from '../lib/utils';
-import { useStore, TAMANHO_MAXIMO_FOTO, ERRO_FORMATO_FOTO } from '../lib/store';
+import { cn, dataLocal, ehAniversarioHoje, emMinutos, reais } from '../lib/utils';
+import { diaPorExtenso } from '../lib/dia';
+import { noPeriodo, periodo } from '../lib/financeiro';
+import { useAgora } from '../hooks/useAgora';
+import { useStore, TAMANHO_MAXIMO_FOTO, ERRO_FORMATO_FOTO, type Appointment } from '../lib/store';
 import { getVertical } from '../lib/vertical';
 import { podeUsar, podeAbrirAba } from '../lib/permissoes';
 import { useWeather } from '../hooks/useWeather';
 
 export default function Dashboard() {
-  const { setActiveTab, setModalToOpen, updateUserAvatar, getRevenueData, getRevenueForecast, getSmartInsight, clients, appointments, transactions, user, notifications, markNotificationAsRead, automationTemplates, setShowDevTools, settings } = useStore();
-  const themeBg = useStore(state => state.themeBg);
+  const { setActiveTab, setModalToOpen, updateUserAvatar, getRevenueForecast, clients, appointments, transactions, user, notifications, markNotificationAsRead, automationTemplates, setShowDevTools, settings } = useStore();
   // Esta tela era a única que ignorava a vertical: falava sempre em cliente e
   // agendamento. Em Finanças Pessoais a navegação já esconde Agenda e
   // Clientes, mas o início continuava oferecendo os dois — e os atalhos
@@ -27,10 +28,6 @@ export default function Dashboard() {
   const veAgenda = agenda && podeUsar(acesso, 'agenda');
   const veClientes = agenda && podeAbrirAba(acesso, 'clients');
   const gravaClientes = agenda && (podeUsar(acesso, 'clientes') || podeUsar(acesso, 'agenda'));
-  // O tema claro é pintado por variável do Tailwind que não muda em runtime,
-  // então a cor do texto precisa ser calculada aqui. Sem isto, texto branco
-  // ficava sobre fundo quase branco (contraste 1.12, ilegível).
-  const corTitulo = themeBg === 'light' ? '#1C1C1E' : '#FFFFFF';
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -55,9 +52,9 @@ export default function Dashboard() {
     }
   };
 
-  const { weather, loading: weatherLoading } = useWeather();
+  const { weather } = useWeather();
+  const agora = useAgora();
   const unreadCount = notifications.filter(n => !n.read).length;
-  const revenueForecast = getRevenueForecast();
 
   // A foto é o logo do negócio (página pública): só o dono troca.
   const handleAvatarClick = () => {
@@ -114,16 +111,28 @@ export default function Dashboard() {
   };
 
   const verse = getBibleVerse();
-  const revenueData = getRevenueData();
-  const insight = getSmartInsight();
   const now = new Date();
-  const today = dataLocal(now);
-  const currentMonthDay = `${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-  
-  // Cancelados não contam como atendimento do dia. Com o botão Cancelar
-  // agora marcando o status em vez de apagar, eles apareceriam no KPI.
-  const todayAppointments = appointments.filter(a => a.date === today && a.status !== 'Cancelado');
-  const totalRevenue = transactions.filter(t => t.type === 'revenue').reduce((acc, curr) => acc + curr.amount, 0);
+  const today = agora.hoje;
+
+  // Cancelados não contam como atendimento do dia.
+  const doDia = appointments
+    .filter(a => a.date === today && a.status !== 'Cancelado')
+    .sort((a, b) => a.time.localeCompare(b.time));
+  const faltam = doDia.filter(a => a.status !== 'Concluído' && emMinutos(a.time) + (a.duration || 60) > agora.minutos);
+  const previstoHoje = doDia.reduce((n, a) => n + (a.price || 0), 0);
+  const nomeDe = (a: Appointment) => clients.find(c => c.id === a.clientId)?.name || a.clientName || vertical.clientNoun;
+
+  // O mês corrente, e não tudo desde o primeiro lançamento: um acumulado que
+  // só cresce não diz se o negócio vai bem agora.
+  const mes = periodo('mes', today);
+  const doMes = veFinanceiro ? noPeriodo(transactions, mes) : [];
+  const soma = (tipo: 'revenue' | 'expense') => doMes.filter(x => x.type === tipo).reduce((n, x) => n + x.amount, 0);
+  const entrou = soma('revenue');
+  const saiu = soma('expense');
+  const sobrou = entrou - saiu;
+  const nomeDoMes = mes.rotulo.split(' ')[0].toLowerCase();
+  // A projeção soma os horários do mês: só faz sentido para quem também vê a agenda.
+  const projecao = veFinanceiro && agenda && (podeUsar(acesso, 'agenda') || podeUsar(acesso, 'clientes')) ? getRevenueForecast() : 0;
 
   const birthdaysToday = clients.filter(c => ehAniversarioHoje(c.birthDate, today));
 
@@ -184,328 +193,218 @@ export default function Dashboard() {
     }
   };
 
+  const avisarSobre = (a: Appointment) => {
+    const telefone = clients.find(c => c.id === a.clientId)?.phone || a.clientPhone || '';
+    const nome = nomeDe(a);
+    if (!openWhatsApp(telefone, `Olá, ${nome}! Confirmando seu horário: ${a.service} às ${a.time.slice(0, 5)}.`)) {
+      setLocalToast({ message: `${nome} não tem telefone válido.`, type: 'error' });
+    }
+  };
+
+  const tituloDoDia = doDia.length === 0 ? 'Nenhum horário hoje'
+    : faltam.length === 0 ? `${doDia.length === 1 ? 'O horário' : `Os ${doDia.length} horários`} de hoje já ${doDia.length === 1 ? 'passou' : 'passaram'}`
+    : faltam.length === doDia.length ? `${doDia.length} ${doDia.length === 1 ? 'horário' : 'horários'} hoje`
+    : `${faltam.length === 1 ? 'Falta 1 horário' : `Faltam ${faltam.length} horários`} hoje`;
+
+  const abrir = (tab: string, modal?: 'appointment' | 'client' | 'revenue' | 'expense') => {
+    setActiveTab(tab);
+    if (modal) setModalToOpen(modal);
+  };
+
+  const atalhos = [
+    ...(veAgenda ? [{ rotulo: 'Marcar horário', icone: CalendarPlus, acao: () => abrir('agenda', 'appointment') }] : []),
+    ...(gravaClientes ? [{ rotulo: `Nov${vertical.clientGender === 'f' ? 'a' : 'o'} ${vertical.clientNoun.toLowerCase()}`, icone: UserPlus, acao: () => abrir('clients', 'client') }] : []),
+    ...(veFinanceiro ? [
+      { rotulo: agenda ? 'Lançar venda' : 'Lançar entrada', icone: ArrowDownLeft, acao: () => abrir('financial', 'revenue') },
+      { rotulo: 'Lançar despesa', icone: ArrowUpRight, acao: () => abrir('financial', 'expense') },
+    ] : []),
+  ];
+
   return (
-    <div className="flex flex-col gap-6 p-6 pb-12 overflow-y-auto h-full hide-scrollbar">
-      {/* Brand Header */}
-      <div 
-        className="flex flex-col mt-4 shrink-0 cursor-default select-none"
-        onMouseDown={startLongPress}
-        onMouseUp={endLongPress}
-        onMouseLeave={endLongPress}
-        onTouchStart={startLongPress}
-        onTouchEnd={endLongPress}
-      >
-        <Logo size="md" className="mb-2" />
-      </div>
+    <div className="overflow-y-auto h-full hide-scrollbar">
+      <div className="mx-auto max-w-xl px-5 pb-8 flex flex-col">
+      <header className="flex flex-wrap items-center justify-between gap-2 pt-4 pb-5">
+        <div
+          className="select-none"
+          onMouseDown={startLongPress}
+          onMouseUp={endLongPress}
+          onMouseLeave={endLongPress}
+          onTouchStart={startLongPress}
+          onTouchEnd={endLongPress}
+        >
+          <Logo size="sm" />
+        </div>
+        <div className="flex items-center -mr-1">
+          <BotaoIcone rotulo="Atualizar" onClick={handleRefresh} className="text-ios-text-secondary">
+            <RotateCw size={19} className={isRefreshing ? 'animate-spin' : undefined} />
+          </BotaoIcone>
+          <BotaoIcone rotulo={unreadCount ? `Notificações, ${unreadCount} sem ler` : 'Notificações'} onClick={() => setIsNotificationsOpen(true)} className="text-ios-text-secondary">
+            <Bell size={20} />
+            {unreadCount > 0 && <span className="absolute top-2 right-2 w-2.5 h-2.5 bg-ios-gold rounded-full border-2 border-ios-bg" />}
+          </BotaoIcone>
+          <button
+            type="button"
+            onClick={handleAvatarClick}
+            disabled={papel !== 'dono'}
+            aria-label={papel === 'dono' ? 'Trocar a foto do negócio' : 'Sua conta'}
+            className="relative group ml-1 rounded-full"
+          >
+            <Avatar
+              size="md"
+              src={user?.user_metadata?.avatar_url || undefined}
+              fallback={(settings.studioName || user?.user_metadata?.full_name || 'U').charAt(0)}
+            />
+            {papel === 'dono' && (
+              <span className="absolute inset-0 bg-black/50 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                <Camera size={14} className="text-[#fff]" />
+              </span>
+            )}
+          </button>
+          <input type="file" ref={fileInputRef} className="hidden" accept="image/*" onChange={handleFileChange} />
+        </div>
+      </header>
 
-      <div className="flex flex-col mt-2 shrink-0">
-        <div className="flex items-center justify-between">
-          <div className="flex flex-col">
-            <span className="text-[11px] font-medium text-ios-text-secondary">Bem-vindo(a) de volta,</span>
-            <h2 className="text-[20px] font-bold tracking-tightest" style={{ color: corTitulo }}>
-              {settings.studioName || 'Meu Negócio'} ✨
-            </h2>
+      {/* O dia. É a primeira pergunta de quem abre o app entre um cliente e outro. */}
+      {veAgenda ? (
+        <section className="flex flex-col">
+          <p className="text-[14px] text-ios-text-secondary">{diaPorExtenso(today)}</p>
+          <h1 className="text-[30px] leading-9 font-bold text-ios-text-primary mt-0.5">{tituloDoDia}</h1>
+          {veFinanceiro && previstoHoje > 0 && (
+            <p className="text-[15px] text-ios-text-secondary mt-1">{reais(previstoHoje)} em atendimentos marcados</p>
+          )}
+          <div className="mt-5">
+            <FitaDoDia horarios={doDia} agora={agora.minutos} proximoId={faltam[0]?.id} aoTocar={() => abrir('agenda')} />
           </div>
-          <div className="flex items-center gap-3">
-            <button
-              onClick={handleRefresh}
-              title="Atualizar dados (F5)"
-              className="p-2 rounded-full bg-white/5 border border-white/5 text-ios-text-secondary active:scale-95 transition-transform"
-            >
-              <motion.div animate={{ rotate: isRefreshing ? 360 : 0 }} transition={{ duration: 0.6 }}>
-                <RotateCw size={18} />
-              </motion.div>
-            </button>
-            <button
-              onClick={() => setIsNotificationsOpen(true)}
-              className="relative p-2 rounded-full bg-white/5 border border-white/5 text-ios-text-secondary active:scale-95 transition-transform"
-            >
-              <Bell size={20} />
-              {unreadCount > 0 && (
-                <span className="absolute top-1 right-1 w-2.5 h-2.5 bg-ios-gold rounded-full border-2 border-[#0B0B0D] shadow-[0_0_8px_rgba(230,192,139,0.5)]" />
+
+          {faltam.length > 0 ? (
+            <ul className="mt-3 flex flex-col">
+              {faltam.slice(0, 3).map((a, i) => (
+                <li key={a.id} className="flex items-center gap-1 border-b border-ios-border last:border-0">
+                  <button type="button" onClick={() => abrir('agenda')} className="flex-1 min-w-0 flex items-center gap-4 py-3 text-left">
+                    <span className={cn('min-w-12 shrink-0 whitespace-nowrap text-[17px] font-semibold tabular-nums', i === 0 ? 'text-ios-gold' : 'text-ios-text-primary')}>{a.time.slice(0, 5)}</span>
+                    <span className="min-w-0 flex flex-col">
+                      <span className="text-[16px] font-semibold text-ios-text-primary truncate">{nomeDe(a)}</span>
+                      <span className="text-[14px] text-ios-text-secondary truncate">{a.service}{a.status === 'Pendente' && ' · a confirmar'}</span>
+                    </span>
+                  </button>
+                  <BotaoIcone rotulo={`Mandar mensagem para ${nomeDe(a)}`} onClick={() => avisarSobre(a)} className="text-ios-text-secondary">
+                    <MessageCircle size={20} />
+                  </BotaoIcone>
+                </li>
+              ))}
+              {faltam.length > 3 && (
+                <li>
+                  <button type="button" onClick={() => abrir('agenda')} className="min-h-11 text-[15px] font-medium text-ios-gold">
+                    {faltam.length === 4 ? 'Mais 1 na agenda' : `Mais ${faltam.length - 3} na agenda`}
+                  </button>
+                </li>
               )}
-            </button>
-            <div className="relative group cursor-pointer" onClick={handleAvatarClick}>
-              <Avatar 
-                size="md" 
-                src={user?.user_metadata?.avatar_url || undefined}
-                fallback={user?.user_metadata?.full_name?.charAt(0) || 'U'} 
-              />
-              <div className="absolute inset-0 bg-black/40 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                <Camera size={12} className="text-white" />
+            </ul>
+          ) : (
+            <Button className="mt-4 self-start" onClick={() => abrir('agenda', 'appointment')}>
+              <CalendarPlus size={19} /> Marcar horário
+            </Button>
+          )}
+        </section>
+      ) : (
+        <section>
+          <p className="text-[14px] text-ios-text-secondary">{diaPorExtenso(today)}</p>
+          <h1 className="text-[30px] leading-9 font-bold text-ios-text-primary mt-0.5">{settings.studioName || 'Meu Negócio'}</h1>
+        </section>
+      )}
+
+      {/* O que pede uma mensagem agora. */}
+      {((veClientes && birthdaysToday.length > 0) || (veAgenda && tomorrowAppointments.length > 0)) && (
+        <section className="mt-6 card-immersive px-4 divide-y divide-ios-border">
+          {veAgenda && tomorrowAppointments.length > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 py-3">
+              <div className="min-w-0 flex-1 basis-[min-content]">
+                <p className="text-[16px] font-semibold text-ios-text-primary">Lembrar quem vem amanhã</p>
+                <p className="text-[14px] text-ios-text-secondary">{tomorrowAppointments.length === 1 ? '1 horário marcado' : `${tomorrowAppointments.length} horários marcados`}</p>
               </div>
-              <input 
-                type="file" 
-                ref={fileInputRef} 
-                className="hidden" 
-                accept="image/*" 
-                onChange={handleFileChange} 
-              />
+              <Button variant="secondary" onClick={handleBulkReminders} className="min-h-11 px-4 text-[15px]">
+                {tomorrowAppointments.length > 1
+                  ? `Lembrar ${(proximoLembrete % tomorrowAppointments.length) + 1} de ${tomorrowAppointments.length}`
+                  : 'Lembrar'}
+              </Button>
             </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Weather Card */}
-      <AnimatePresence>
-        {(weather || weatherLoading) && (
-          <motion.div
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.3 }}
-          >
-            <GlassCard className="p-4 bg-white/[0.03] border-white/5 shrink-0 overflow-hidden relative">
-              {weatherLoading ? (
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-full bg-white/5 animate-pulse" />
-                  <div className="flex flex-col gap-1.5 flex-1">
-                    <div className="h-3 w-24 bg-white/5 rounded-full animate-pulse" />
-                    <div className="h-2 w-40 bg-white/5 rounded-full animate-pulse" />
-                  </div>
-                </div>
-              ) : weather ? (
-                <>
-                  {/* Subtle ambient glow */}
-                  <div className="absolute -right-8 -top-8 w-32 h-32 rounded-full opacity-10 blur-3xl"
-                    style={{ background: weather.temp >= 26 ? '#FF9500' : weather.temp <= 16 ? '#00E6FF' : '#D4AF37' }}
-                  />
-                  <div className="flex items-center justify-between relative z-10">
-                    {/* Left: emoji + temp + city */}
-                    <div className="flex items-center gap-3">
-                      <span className="text-[36px] leading-none select-none">{weather.emoji}</span>
-                      <div>
-                        <div className="flex items-baseline gap-1.5">
-                          <span className="text-[28px] font-black text-white tracking-tighter leading-none">
-                            {weather.temp}°
-                          </span>
-                          <span className="text-[13px] font-medium text-ios-text-secondary">C</span>
-                        </div>
-                        <p className="text-[11px] text-ios-text-secondary font-medium leading-tight">
-                          {weather.condition} · {weather.city}
-                        </p>
-                      </div>
-                    </div>
-                    {/* Right: humidity + wind */}
-                    <div className="flex flex-col items-end gap-1.5">
-                      <div className="flex items-center gap-1.5 text-[11px] text-ios-text-secondary">
-                        <Droplets size={12} className="text-ios-cyan" />
-                        <span>{weather.humidity}%</span>
-                      </div>
-                      <div className="flex items-center gap-1.5 text-[11px] text-ios-text-secondary">
-                        <Wind size={12} className="text-ios-gold" />
-                        <span>{weather.windspeed} km/h</span>
-                      </div>
-                    </div>
-                  </div>
-                  {/* Beauty tip */}
-                  <div className="mt-3 pt-3 border-t border-white/5 flex items-start gap-2 relative z-10">
-                    <Sparkles size={11} className="text-ios-gold shrink-0 mt-0.5" />
-                    <p className="text-[11px] text-ios-text-secondary leading-snug">{weather.tip}</p>
-                  </div>
-                </>
-              ) : null}
-            </GlassCard>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* Bible Verse Card */}
-      <GlassCard className="p-5 bg-white/[0.03] border-white/5 flex items-start gap-4 min-h-[160px] shrink-0">
-        <div className="w-12 h-12 rounded-[18px] bg-ios-gold/10 flex items-center justify-center text-ios-gold shrink-0 border border-ios-gold/20 shadow-[0_0_20px_rgba(230,192,139,0.1)]">
-          <Sparkles size={22} className="opacity-90" />
-        </div>
-        <div className="flex flex-col flex-1 min-w-0 h-full">
-          <span className="text-[10px] font-bold text-ios-gold uppercase tracking-[1.2px] opacity-70 mb-2">Palavra de Fé</span>
-          <div className="flex-1 pr-2">
-            <p className="text-[15px] text-ios-text-primary leading-[1.6] font-medium tracking-tight">
-              "{verse.text}"
-            </p>
-          </div>
-          <span className="text-[11px] font-bold text-ios-gold/60 self-end italic mt-2 shrink-0">— {verse.ref}</span>
-        </div>
-      </GlassCard>
-
-      {/* Birthday Banner */}
-      {veClientes && birthdaysToday.length > 0 && (
-        <motion.div
-           initial={{ opacity: 0, scale: 0.95 }}
-           animate={{ opacity: 1, scale: 1 }}
-        >
-          <GlassCard className="p-4 bg-gradient-to-br from-pink-500/10 to-ios-gold/10 border-ios-gold/20 flex flex-col gap-3">
-             <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
-                   <div className="w-10 h-10 shrink-0 rounded-full bg-ios-gold/20 flex items-center justify-center text-ios-gold">
-                      <Gift size={20} />
-                   </div>
-                   <div className="flex flex-col">
-                      <span className="text-[10px] font-bold text-ios-gold uppercase tracking-wider">Aniversariante do dia</span>
-                      <span className="text-[15px] font-extrabold" style={{ color: corTitulo }}>{birthdaysToday[0].name} 🎂</span>
-                   </div>
-                </div>
-                <Button 
-                   onClick={() => handleSendBirthday(birthdaysToday[0])}
-                   className="grow min-h-9 py-1.5 px-4 text-[11px] font-bold bg-ios-gold text-ios-bg border-none shadow-none"
-                >
-                   <MessageCircle size={14} />
-                   Parabenizar
-                </Button>
-             </div>
-             {birthdaysToday.length > 1 && (
-                <p className="text-[10px] text-ios-text-secondary font-medium">
-                   + {birthdaysToday.length - 1} {vertical.clientNounPlural.toLowerCase()} também fazem aniversário hoje.
-                </p>
-             )}
-          </GlassCard>
-        </motion.div>
-      )}
-
-      {/* Reminder Banner */}
-      {veAgenda && tomorrowAppointments.length > 0 && (
-        <motion.div
-           initial={{ opacity: 0, scale: 0.95 }}
-           animate={{ opacity: 1, scale: 1 }}
-        >
-          <GlassCard className="p-4 bg-ios-cyan/5 border-ios-cyan/20 flex flex-col gap-3">
-             <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
-                   <div className="w-10 h-10 shrink-0 rounded-full bg-ios-cyan/10 flex items-center justify-center text-ios-cyan">
-                      <Bell size={20} />
-                   </div>
-                   <div className="flex flex-col">
-                      <span className="text-[10px] font-bold text-ios-cyan uppercase tracking-wider">Lembretes de Amanhã</span>
-                      <span className="text-[15px] font-extrabold" style={{ color: corTitulo }}>{tomorrowAppointments.length} agendamentos</span>
-                   </div>
-                </div>
-                <Button 
-                   onClick={handleBulkReminders}
-                   className="grow min-h-9 py-1.5 px-4 text-[11px] font-bold bg-ios-cyan text-ios-bg border-none shadow-none"
-                >
-                   <MessageCircle size={14} />
-                   {tomorrowAppointments.length > 1
-                     ? `Lembrar ${(proximoLembrete % tomorrowAppointments.length) + 1} de ${tomorrowAppointments.length}`
-                     : 'Lembrar'}
-                </Button>
-             </div>
-          </GlassCard>
-        </motion.div>
-      )}
-
-      {/* Revenue Card */}
-      {veFinanceiro && <GlassCard 
-        onClick={() => setActiveTab('financial')}
-        className="card-gold-immersive p-[16px] flex flex-col gap-4 relative group cursor-pointer active:scale-[0.98] transition-transform shrink-0"
-      >
-        <div className="flex items-center justify-between">
-          <div className="flex flex-col">
-            <span className="text-[10px] text-ios-gold font-bold uppercase tracking-[1px] mb-1">Faturamento Acumulado</span>
-            <span className="text-3xl font-bold tracking-tightest">
-              R$ {totalRevenue.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
-            </span>
-          </div>
-          <div className="w-8 h-8 rounded-full bg-white/5 flex items-center justify-center">
-            <ChevronRight size={18} className="text-ios-text-secondary" />
-          </div>
-        </div>
-        
-        <div className="h-12 w-full mt-2">
-          <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={revenueData}>
-              <Line 
-                type="monotone" 
-                dataKey="value" 
-                stroke="#E6C08B" 
-                strokeWidth={2.5} 
-                dot={false}
-                strokeLinecap="round"
-              />
-            </LineChart>
-          </ResponsiveContainer>
-        </div>
-      </GlassCard>}
-
-      {/* KPI Grid */}
-      <div className="grid grid-cols-2 gap-[12px]">
-        {[
-          ...(veClientes ? [{ label: vertical.clientNounPlural, value: clients.length.toString(), icon: Users, color: 'gold', tab: 'clients' }] : []),
-          ...(veAgenda ? [{ label: 'Hoje', value: todayAppointments.length.toString(), icon: Calendar, color: 'gold', tab: 'agenda' }] : []),
-          // A projeção soma os horários do mês: só faz sentido para quem também vê a agenda.
-          ...(veFinanceiro && (podeUsar(acesso, 'agenda') || podeUsar(acesso, 'clientes')) ? [{ label: 'Projeção/Mês', value: `R$ ${revenueForecast.toFixed(0)}`, icon: TrendingUp, color: 'cyan', tab: 'financial' }] : []),
-          ...(agenda
-            ? (veAgenda ? [{ label: 'Agenda Total', value: appointments.length.toString(), icon: UserPlus, color: 'gold', tab: 'agenda' }] : [])
-            : (veFinanceiro ? [{ label: 'Lançamentos', value: transactions.length.toString(), icon: DollarSign, color: 'gold', tab: 'financial' }] : [])),
-        ].map((kpi, i) => (
-          <GlassCard 
-            key={i} 
-            onClick={() => setActiveTab(kpi.tab as any)}
-            className="kpi-card-immersive p-4 flex flex-col gap-1.5 border-t border-white/5 cursor-pointer active:bg-white/5"
-          >
-            <p className="text-[9px] text-ios-text-secondary font-bold uppercase tracking-[0.8px]">{kpi.label}</p>
-            <p className={cn("text-lg font-bold tracking-tightest", kpi.color === 'cyan' ? 'text-ios-cyan' : 'text-ios-text-primary')}>
-              {kpi.value}
-            </p>
-          </GlassCard>
-        ))}
-      </div>
-
-      {/* Quick Actions */}
-      <div className="flex flex-col gap-3">
-         <h2 className="text-[10px] font-bold tracking-[0.5px] uppercase text-ios-text-secondary px-1">Atalhos rápidos</h2>
-         <div className="flex gap-4 overflow-x-auto hide-scrollbar pb-2">
-            {[
-              ...(veAgenda ? [{ id: 'appointment', label: 'Novo agendamento', icon: PlusCircle, tab: 'agenda' }] : []),
-              ...(gravaClientes ? [{ id: 'client', label: `Nov${vertical.clientGender === 'f' ? 'a' : 'o'} ${vertical.clientNoun.toLowerCase()}`, icon: UserPlus, tab: 'clients' }] : []),
-              ...(veFinanceiro ? [
-                { id: 'revenue', label: 'Registrar venda', icon: DollarSign, tab: 'financial' },
-                { id: 'expense', label: 'Registrar despesa', icon: TrendingUp, tab: 'financial' },
-              ] : []),
-              ...(veAgenda ? [{ id: 'agenda', label: 'Ver agenda', icon: Calendar, tab: 'agenda' }] : []),
-            ].map((action, i) => (
-              <div 
-                key={i} 
-                onClick={() => {
-                  setActiveTab(action.tab as any);
-                  if (action.id !== 'agenda') setModalToOpen(action.id as any);
-                }}
-                className="flex flex-col items-center gap-1.5 min-w-[70px] cursor-pointer"
-              >
-                <div className="w-12 h-12 rounded-2xl bg-ios-surface border border-ios-border flex items-center justify-center text-ios-gold shadow-lg active:scale-95 transition-transform">
-                  <action.icon size={20} />
-                </div>
-                <span className="text-[9px] font-bold text-ios-text-secondary text-center leading-tight">{action.label}</span>
+          )}
+          {veClientes && birthdaysToday.map(c => (
+            <div key={c.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 py-3">
+              <div className="min-w-0 flex-1 basis-[min-content]">
+                <p className="text-[16px] font-semibold text-ios-text-primary">{c.name}</p>
+                <p className="text-[14px] text-ios-text-secondary">Faz aniversário hoje</p>
               </div>
-            ))}
-         </div>
+              <Button variant="secondary" onClick={() => handleSendBirthday(c)} className="min-h-11 px-4 text-[15px]">Parabenizar</Button>
+            </div>
+          ))}
+        </section>
+      )}
+
+      {veFinanceiro && (
+        <button type="button" onClick={() => abrir('financial')} className="mt-6 card-immersive p-4 text-left active:opacity-80">
+          <span className="flex items-center justify-between gap-2">
+            <span className="text-[15px] text-ios-text-secondary">{sobrou < 0 ? 'Faltou' : 'Sobrou'} em {nomeDoMes}</span>
+            <ChevronRight size={18} className="text-ios-text-secondary" />
+          </span>
+          <span className={cn('block text-[28px] leading-9 font-bold tabular-nums mt-0.5', sobrou < 0 ? 'text-perigo' : 'text-ios-text-primary')}>{reais(Math.abs(sobrou), true)}</span>
+          <span className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-[15px] tabular-nums">
+            <span className="text-ios-text-secondary">Entrou <span className="font-semibold text-entrou">{reais(entrou)}</span></span>
+            <span className="text-ios-text-secondary">Saiu <span className="font-semibold text-ios-text-primary">{reais(saiu)}</span></span>
+          </span>
+          {projecao > 0 && (
+            <span className="block mt-2 text-[14px] text-ios-text-secondary">Ainda há {reais(projecao)} marcados até o fim do mês</span>
+          )}
+        </button>
+      )}
+
+      {atalhos.length > 0 && (
+        <div className="mt-6 grid grid-cols-2 gap-2">
+          {atalhos.map(a => (
+            <button key={a.rotulo} type="button" onClick={a.acao} className="min-h-13 px-3.5 py-2 rounded-[14px] bg-white/6 flex items-center gap-2.5 text-left text-[15px] font-medium leading-5 text-ios-text-primary active:bg-white/10">
+              <a.icone size={19} className="shrink-0 text-ios-text-secondary" />
+              <span className="min-w-0">{a.rotulo}</span>
+            </button>
+          ))}
+        </div>
+      )}
+
+      <figure className="mt-8">
+        <blockquote className="text-[17px] leading-7 text-ios-text-primary text-pretty">{verse.text}</blockquote>
+        <figcaption className="text-[14px] text-ios-text-secondary mt-1">{verse.ref}</figcaption>
+      </figure>
+
+      {weather && (
+        <p className="mt-6 text-[14px] leading-5 text-ios-text-secondary">
+          <span className="font-semibold text-ios-text-primary">{weather.temp}° em {weather.city}</span>, {weather.condition.toLowerCase()}. {weather.tip}
+        </p>
+      )}
       </div>
-      
+
       <Modal 
         isOpen={isNotificationsOpen} 
         onClose={() => setIsNotificationsOpen(false)} 
         title="Notificações"
       >
-        <div className="flex flex-col gap-3">
+        <div className="flex flex-col divide-y divide-ios-border">
           {notifications.length > 0 ? (
             notifications.map((n) => (
-              <GlassCard 
-                key={n.id} 
+              <button
+                key={n.id}
+                type="button"
                 onClick={() => markNotificationAsRead(n.id)}
-                className={cn(
-                  "p-4 flex flex-col gap-1 cursor-default active:scale-100",
-                  n.read ? "opacity-60 bg-white/[0.01]" : "bg-white/[0.03] border-ios-gold/10"
-                )}
+                className="py-3 flex flex-col gap-0.5 text-left"
               >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[10px] font-bold text-ios-gold uppercase tracking-wider">{n.title}</span>
-                  {!n.read && <div className="w-1.5 h-1.5 rounded-full bg-ios-gold" />}
-                </div>
-                <p className="text-[13px] leading-snug whitespace-pre-line" style={{ color: corTitulo, opacity: 0.9 }}>{n.message}</p>
-                <span className="text-[10px] text-ios-text-secondary mt-1">{new Date(n.createdAt).toLocaleDateString('pt-BR')} às {new Date(n.createdAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</span>
-              </GlassCard>
+                <span className="flex items-center gap-2">
+                  {!n.read && <span className="w-2 h-2 shrink-0 rounded-full bg-ios-gold" aria-label="Sem ler" />}
+                  <span className={cn('text-[16px]', n.read ? 'text-ios-text-secondary' : 'font-semibold text-ios-text-primary')}>{n.title}</span>
+                </span>
+                <span className="text-[15px] leading-snug whitespace-pre-line text-ios-text-secondary">{n.message}</span>
+                <span className="text-[13px] text-ios-text-secondary">{new Date(n.createdAt).toLocaleDateString('pt-BR')} às {new Date(n.createdAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</span>
+              </button>
             ))
           ) : (
-            <div className="text-center py-20 opacity-30">
-              <p>Nenhuma notificação por aqui.</p>
-            </div>
+            <p className="py-10 text-[15px] text-ios-text-secondary">{agenda ? 'Nada por aqui. Quando alguém reservar pelo seu link, o aviso chega nesta lista.' : 'Nada por aqui.'}</p>
           )}
         </div>
       </Modal>

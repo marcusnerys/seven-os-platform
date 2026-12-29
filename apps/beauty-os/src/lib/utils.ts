@@ -6,6 +6,20 @@ export function cn(...inputs: ClassValue[]) {
 }
 
 /**
+ * Dinheiro como se escreve aqui: "R$ 1.250" ou "R$ 80,50". Com `centavos`,
+ * mostra sempre as duas casas, para colunas de extrato alinharem.
+ */
+export function reais(valor: number | null | undefined, centavos = false): string {
+  const v = Number(valor) || 0;
+  return v.toLocaleString('pt-BR', {
+    style: 'currency',
+    currency: 'BRL',
+    minimumFractionDigits: centavos || !Number.isInteger(v) ? 2 : 0,
+    maximumFractionDigits: 2,
+  });
+}
+
+/**
  * Data no formato YYYY-MM-DD segundo o relógio de quem está usando o app.
  *
  * `toISOString()` converte para UTC antes de formatar. Como o Brasil é UTC-3,

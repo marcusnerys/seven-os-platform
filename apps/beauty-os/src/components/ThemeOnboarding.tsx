@@ -36,8 +36,12 @@ function applyTheme(accent: string, bg: 'dark' | 'light') {
     root.style.setProperty('--color-ios-surface', '#151518');
     root.style.setProperty('--color-ios-text-primary', '#F5F5F7');
     root.style.setProperty('--color-ios-text-secondary', '#8E8E93');
-    root.style.setProperty('--color-ios-border', 'rgba(255,255,255,0.06)');
+    root.style.setProperty('--color-ios-border', 'rgba(255,255,255,0.08)');
     root.style.setProperty('--color-ios-glass', 'rgba(255,255,255,0.04)');
+    root.style.setProperty('--color-white', '#FFFFFF');
+    root.style.setProperty('--color-entrou', '#4CC38A');
+    root.style.setProperty('--color-perigo', '#FF7B7B');
+    root.style.setProperty('--color-destaque-texto', `color-mix(in oklab, ${accent} 82%, white)`);
   } else {
     root.style.setProperty('--color-ios-bg', '#F2F2F7');
     root.style.setProperty('--color-ios-surface', '#FFFFFF');
@@ -45,6 +49,14 @@ function applyTheme(accent: string, bg: 'dark' | 'light') {
     root.style.setProperty('--color-ios-text-secondary', '#6B6B70');
     root.style.setProperty('--color-ios-border', 'rgba(0,0,0,0.08)');
     root.style.setProperty('--color-ios-glass', 'rgba(0,0,0,0.03)');
+    // O app inteiro usa text-white, bg-white/5 e border-white/10. No tema claro
+    // isso era branco sobre branco: títulos de janela e campos sumiam. Virando
+    // tinta aqui, o véu clareia no escuro e escurece no claro. Onde o branco é
+    // branco mesmo (texto sobre botão vermelho ou verde), o código usa #fff.
+    root.style.setProperty('--color-white', '#1C1C1E');
+    root.style.setProperty('--color-entrou', '#1A7A48');
+    root.style.setProperty('--color-perigo', '#C4302B');
+    root.style.setProperty('--color-destaque-texto', `color-mix(in oklab, ${accent} 52%, black)`);
   }
 }
 
@@ -260,7 +272,7 @@ export function Onboarding() {
                     <span className="text-[26px] leading-none">{config.icon}</span>
                     <div className="flex-1 min-w-0">
                       <p className="text-[15px] font-bold leading-tight" style={{ color: textPrimary }}>{config.label}</p>
-                      <p className="text-[11px] mt-0.5 leading-snug" style={{ color: textSecondary }}>{config.tagline}</p>
+                      <p className="text-[12px] mt-0.5 leading-snug" style={{ color: textSecondary }}>{config.tagline}</p>
                     </div>
                     {isSelected && (
                       <div className="w-6 h-6 rounded-full flex items-center justify-center shrink-0" style={{ background: selectedAccent }}>
@@ -301,7 +313,7 @@ export function Onboarding() {
                 <input type="file" accept="image/*" className="hidden" onChange={e => { escolherFoto(e.target.files?.[0]); e.target.value = ''; }} />
               </label>
 
-              <label className="text-[11px] font-bold uppercase tracking-widest px-1" style={{ color: textSecondary }}>
+              <label className="text-[13px] font-medium px-1" style={{ color: textSecondary }}>
                 {vertical.businessNameLabel}
               </label>
               <input
@@ -318,7 +330,7 @@ export function Onboarding() {
                   border: `2px solid ${businessName.trim() ? selectedAccent : 'transparent'}`,
                 }}
               />
-              <p className="text-[11px] px-1" style={{ color: textSecondary }}>
+              <p className="text-[12px] px-1" style={{ color: textSecondary }}>
                 {vertical.hasScheduling ? 'Nome e foto aparecem no app e no seu link público de agendamento.' : 'Aparece no app.'}
               </p>
             </motion.div>
@@ -374,7 +386,7 @@ export function Onboarding() {
                     >
                       {selectedAccent === c.value && <Check size={16} color="#fff" strokeWidth={3} />}
                     </div>
-                    <span className="text-[9px] font-bold uppercase tracking-wide" style={{ color: textSecondary }}>
+                    <span className="text-[13px] font-medium" style={{ color: textSecondary }}>
                       {c.label}
                     </span>
                   </button>
@@ -392,7 +404,7 @@ export function Onboarding() {
                   <p className="text-[13px] font-bold truncate" style={{ color: textPrimary }}>
                     {businessName.trim() || vertical.businessNamePlaceholder}
                   </p>
-                  <p className="text-[10px] uppercase tracking-wide" style={{ color: selectedAccent }}>
+                  <p className="text-[13px]" style={{ color: selectedAccent }}>
                     {vertical.label}
                   </p>
                 </div>
@@ -474,13 +486,13 @@ export function Onboarding() {
           {step === 'conectar' && (
             <motion.div key="conectar" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }} className="flex flex-col gap-6">
               <section className="flex flex-col gap-3">
-                <h2 className="text-[11px] font-bold uppercase tracking-widest px-1" style={{ color: textSecondary }}>
+                <h2 className="text-[13px] font-medium px-1" style={{ color: textSecondary }}>
                   Contatos do celular
                 </h2>
                 <ImportarContatos aoRevisar={setRevisandoContatos} />
               </section>
               <section className="flex flex-col gap-3">
-                <h2 className="text-[11px] font-bold uppercase tracking-widest px-1" style={{ color: textSecondary }}>
+                <h2 className="text-[13px] font-medium px-1" style={{ color: textSecondary }}>
                   Calendário do celular
                 </h2>
                 <GoogleAgenda />

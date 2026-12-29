@@ -1,22 +1,9 @@
 import { useState, useEffect, useRef, ChangeEvent, useMemo } from 'react';
 import { useParams, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
-import {
-  Calendar,
-  Clock,
-  ChevronLeft,
-  CheckCircle2,
-  User,
-  Phone,
-  MessageSquare,
-  MessageCircle,
-  Search,
-  Sparkles,
-  MapPin,
-  ShieldCheck,
-} from 'lucide-react';
+import { Calendar, Clock, ChevronLeft, CheckCircle2, User, Phone, MessageSquare, MessageCircle, Search, MapPin, ShieldCheck } from 'lucide-react';
 import { Button, Toast } from '../components/UI';
-import { cn, dataLocal, horarioIndisponivel, agoraEmSaoPaulo } from '../lib/utils';
+import { dataLocal, horarioIndisponivel, agoraEmSaoPaulo, reais } from '../lib/utils';
 import { supabase } from '../lib/supabase';
 
 // ─── Types ───────────────────────────────────────────────
@@ -60,6 +47,8 @@ function makeColors(accent: string, bg: 'dark' | 'light') {
     textSecondary: isDark ? '#8E8E93' : '#6B6B70',
     border: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.08)',
     accent,
+    // Dourado ou ciano como letra sobre branco não se lê: escurece no claro.
+    accentInk: isDark ? accent : `color-mix(in oklab, ${accent} 52%, black)`,
     accentText: '#000000',
   };
 }
@@ -262,7 +251,7 @@ export default function BookingPage() {
 
   // ── Success screen ──
   if (isSuccess) {
-    const msg = `Olá, ${studio.studioName}! 😊\n\nAcabei de fazer uma reserva:\n\n✨ *${selectedService?.name}*\n📅 ${selectedDate?.toLocaleDateString('pt-BR')} às ${selectedTime}\n\nPor favor, confirme meu horário! 🙏`;
+    const msg = `Olá, ${studio.studioName}!\n\nAcabei de fazer uma reserva:\n\n*${selectedService?.name}*\n${selectedDate?.toLocaleDateString('pt-BR')} às ${selectedTime}\n\nPor favor, confirme meu horário!`;
     const waUrl = `https://wa.me/?text=${encodeURIComponent(msg)}`;
 
     return (
@@ -271,21 +260,21 @@ export default function BookingPage() {
           className="w-24 h-24 rounded-full flex items-center justify-center mb-6"
           style={{ background: `${colors.accent}20` }}
         >
-          <CheckCircle2 size={52} style={{ color: colors.accent }} />
+          <CheckCircle2 size={52} style={{ color: colors.accentInk }} />
         </motion.div>
         <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }}>
-          <h1 className="text-[28px] font-black tracking-tight mb-2" style={{ color: colors.textPrimary }}>Reserva Enviada!</h1>
+          <h1 className="text-[28px] font-bold tracking-tight mb-2" style={{ color: colors.textPrimary }}>Reserva enviada</h1>
           <p className="text-[15px] leading-relaxed mb-2" style={{ color: colors.textSecondary }}>
             Sua solicitação para <strong style={{ color: colors.textPrimary }}>{selectedService?.name}</strong> foi recebida.
           </p>
           <p className="text-[13px] mb-8" style={{ color: colors.textSecondary }}>
-            Aguarde a confirmação de <strong style={{ color: colors.accent }}>{studio.studioName}</strong>.
+            Aguarde a confirmação de <strong style={{ color: colors.accentInk }}>{studio.studioName}</strong>.
           </p>
         </motion.div>
 
         <div className="w-full max-w-xs flex flex-col gap-3">
           <div className="p-4 rounded-2xl mb-2" style={{ background: colors.surface }}>
-            <p className="text-[11px] font-bold uppercase tracking-widest mb-3" style={{ color: colors.accent }}>Resumo</p>
+            <p className="text-[13px] font-medium mb-3" style={{ color: colors.accentInk }}>Resumo</p>
             <div className="flex flex-col gap-2 text-left">
               <div className="flex justify-between">
                 <span style={{ color: colors.textSecondary }} className="text-[13px]">Serviço</span>
@@ -301,7 +290,7 @@ export default function BookingPage() {
               </div>
               <div className="flex justify-between">
                 <span style={{ color: colors.textSecondary }} className="text-[13px]">Valor</span>
-                <span className="text-[13px] font-bold" style={{ color: colors.accent }}>R$ {selectedService?.price}</span>
+                <span className="text-[13px] font-bold" style={{ color: colors.accentInk }}>{reais(selectedService?.price)}</span>
               </div>
             </div>
           </div>
@@ -309,7 +298,7 @@ export default function BookingPage() {
           <button
             onClick={() => window.open(waUrl, '_blank')}
             className="w-full min-h-14 py-1.5 rounded-2xl font-bold text-[15px] flex items-center justify-center gap-2"
-            style={{ background: '#25D366', color: '#fff' }}
+            style={{ background: '#25D366', color: '#052E16' }}
           >
             <MessageCircle size={20} />
             Avisar pelo WhatsApp
@@ -336,7 +325,7 @@ export default function BookingPage() {
       >
         <div className="flex items-center gap-3">
           {step > 1 && (
-            <button onClick={() => setStep(s => s - 1)} className="w-8 h-8 flex items-center justify-center rounded-full active:scale-90 transition-transform"
+            <button onClick={() => setStep(s => s - 1)} aria-label="Voltar" className="w-11 h-11 -ml-2 shrink-0 flex items-center justify-center rounded-full"
               style={{ background: colors.surface }}
             >
               <ChevronLeft size={18} style={{ color: colors.textPrimary }} />
@@ -346,14 +335,14 @@ export default function BookingPage() {
             {studio.avatarUrl ? (
               <img src={studio.avatarUrl} alt={studio.studioName} className="w-8 h-8 shrink-0 rounded-full object-cover" />
             ) : (
-              <div className="w-8 h-8 shrink-0 rounded-full flex items-center justify-center text-[13px] font-black" style={{ background: colors.accent, color: colors.accentText }}>
+              <div className="w-8 h-8 shrink-0 rounded-full flex items-center justify-center text-[13px] font-bold" style={{ background: colors.accent, color: colors.accentText }}>
                 {studio.studioName.charAt(0)}
               </div>
             )}
             <div>
-              <p className="text-[14px] font-bold leading-tight" style={{ color: colors.textPrimary }}>{studio.studioName}</p>
+              <p className="text-[16px] font-bold leading-tight" style={{ color: colors.textPrimary }}>{studio.studioName}</p>
               {studio.location && (
-                <p className="text-[10px] flex items-center gap-1" style={{ color: colors.textSecondary }}>
+                <p className="text-[12px] flex items-center gap-1" style={{ color: colors.textSecondary }}>
                   <MapPin size={9} /> {studio.location}
                 </p>
               )}
@@ -362,7 +351,7 @@ export default function BookingPage() {
         </div>
 
         {/* Steps indicator */}
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex items-center gap-1.5 shrink-0" role="img" aria-label={`Etapa ${step} de 4`}>
           {[1, 2, 3, 4].map(s => (
             <div key={s} className="h-1.5 rounded-full transition-all duration-300"
               style={{
@@ -375,14 +364,13 @@ export default function BookingPage() {
       </header>
 
       <main className="flex-1 px-5 pt-6 pb-10">
-        <AnimatePresence mode="wait">
+        <AnimatePresence mode="wait" initial={false}>
 
           {/* ── Step 1: Serviços ── */}
           {step === 1 && (
-            <motion.div key="s1" initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 10 }} className="flex flex-col gap-5">
+            <motion.div key="s1" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.12 }} className="flex flex-col gap-5">
               <div>
-                <h1 className="text-[26px] font-black tracking-tight" style={{ color: colors.textPrimary }}>Que serviço você quer?</h1>
-                <p className="text-[14px] mt-0.5" style={{ color: colors.textSecondary }}>Escolha o atendimento desejado</p>
+                <h1 className="text-[26px] font-bold tracking-tight" style={{ color: colors.textPrimary }}>Que serviço você quer?</h1>
               </div>
 
               {/* Search */}
@@ -434,31 +422,20 @@ export default function BookingPage() {
 
               <div className="flex flex-col gap-3">
                 {filteredServices.map(service => {
-                  const Icon = Sparkles;
                   return (
-                    <motion.button
+                    <button
                       key={service.id}
-                      layout
-                      initial={{ opacity: 0, y: 8 }}
-                      animate={{ opacity: 1, y: 0 }}
+                      type="button"
                       onClick={() => { setSelectedService(service); setStep(2); }}
                       className="w-full text-left p-4 rounded-2xl border flex flex-wrap items-center gap-4 active:scale-[0.98] transition-transform"
                       style={{ background: colors.surface, borderColor: colors.border }}
                     >
-                      <div className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0" style={{ background: `${colors.accent}18` }}>
-                        <Icon size={22} style={{ color: colors.accent }} />
-                      </div>
                       <div className="flex-1 basis-[min-content]">
-                        <p className="text-[15px] font-bold break-words" style={{ color: colors.textPrimary }}>{service.name}</p>
-                        <p className="text-[12px] flex items-center gap-2 mt-0.5" style={{ color: colors.textSecondary }}>
-                          <Clock size={11} /> {service.duration} min
-                        </p>
+                        <p className="text-[16px] font-semibold break-words" style={{ color: colors.textPrimary }}>{service.name}</p>
+                        <p className="text-[14px] mt-0.5" style={{ color: colors.textSecondary }}>{service.duration} min</p>
                       </div>
-                      <div className="ml-auto text-right shrink-0">
-                        <p className="text-[15px] font-black" style={{ color: colors.accent }}>R$ {service.price}</p>
-                        <p className="text-[10px]" style={{ color: colors.textSecondary }}>a partir de</p>
-                      </div>
-                    </motion.button>
+                      <p className="ml-auto shrink-0 text-[16px] font-bold tabular-nums" style={{ color: colors.textPrimary }}>{reais(service.price)}</p>
+                    </button>
                   );
                 })}
               </div>
@@ -467,21 +444,17 @@ export default function BookingPage() {
 
           {/* ── Step 2: Data ── */}
           {step === 2 && (
-            <motion.div key="s2" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} className="flex flex-col gap-5">
+            <motion.div key="s2" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.12 }} className="flex flex-col gap-5">
               {/* Selected service reminder */}
-              <div className="p-3 rounded-xl flex items-center gap-3" style={{ background: `${colors.accent}15` }}>
-                <div className="w-8 h-8 shrink-0 rounded-lg flex items-center justify-center" style={{ background: colors.accent }}>
-                  <Sparkles size={16} color="#000" />
-                </div>
+              <div className="px-4 py-3 rounded-2xl" style={{ background: colors.surface }}>
                 <div>
                   <p className="text-[13px] font-bold" style={{ color: colors.textPrimary }}>{selectedService?.name}</p>
-                  <p className="text-[11px]" style={{ color: colors.textSecondary }}>{selectedService?.duration} min • R$ {selectedService?.price}</p>
+                  <p className="text-[12px]" style={{ color: colors.textSecondary }}>{selectedService?.duration} min · {reais(selectedService?.price)}</p>
                 </div>
               </div>
 
               <div>
-                <h1 className="text-[26px] font-black tracking-tight" style={{ color: colors.textPrimary }}>Qual o melhor dia?</h1>
-                <p className="text-[14px] mt-0.5" style={{ color: colors.textSecondary }}>Próximos 14 dias disponíveis</p>
+                <h1 className="text-[26px] font-bold tracking-tight" style={{ color: colors.textPrimary }}>Qual o melhor dia?</h1>
               </div>
 
               <div className="grid grid-cols-4 gap-2">
@@ -496,17 +469,16 @@ export default function BookingPage() {
                       style={{
                         background: isSelected ? colors.accent : colors.surface,
                         borderColor: isSelected ? colors.accent : isToday ? `${colors.accent}50` : colors.border,
-                        boxShadow: isSelected ? `0 8px 20px ${colors.accent}30` : undefined,
                       }}
                     >
-                      <span className="text-[9px] font-bold uppercase tracking-widest"
-                        style={{ color: isSelected ? `${colors.accentText}80` : colors.textSecondary }}>
+                      <span className="text-[13px] font-medium"
+                        style={{ color: isSelected ? colors.accentText : colors.textSecondary }}>
                         {date.toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '')}
                       </span>
-                      <span className="text-[20px] font-black leading-tight" style={{ color: isSelected ? colors.accentText : colors.textPrimary }}>
+                      <span className="text-[20px] font-bold leading-tight" style={{ color: isSelected ? colors.accentText : colors.textPrimary }}>
                         {date.getDate()}
                       </span>
-                      <span className="text-[9px] font-bold uppercase" style={{ color: isSelected ? `${colors.accentText}80` : colors.accent }}>
+                      <span className="text-[13px] font-medium" style={{ color: isSelected ? colors.accentText : colors.textSecondary }}>
                         {date.toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '')}
                       </span>
                       {isToday && !isSelected && <div className="w-1 h-1 rounded-full mt-0.5" style={{ background: colors.accent }} />}
@@ -519,21 +491,17 @@ export default function BookingPage() {
 
           {/* ── Step 3: Horário ── */}
           {step === 3 && (
-            <motion.div key="s3" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} className="flex flex-col gap-5">
+            <motion.div key="s3" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.12 }} className="flex flex-col gap-5">
               {/* Reminder */}
-              <div className="p-3 rounded-xl flex items-center gap-3" style={{ background: `${colors.accent}15` }}>
-                <div className="w-8 h-8 shrink-0 rounded-lg flex items-center justify-center" style={{ background: colors.accent }}>
-                  <Calendar size={16} color="#000" />
-                </div>
+              <div className="px-4 py-3 rounded-2xl" style={{ background: colors.surface }}>
                 <div>
                   <p className="text-[13px] font-bold" style={{ color: colors.textPrimary }}>{selectedService?.name}</p>
-                  <p className="text-[11px]" style={{ color: colors.textSecondary }}>{selectedDate?.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+                  <p className="text-[12px]" style={{ color: colors.textSecondary }}>{selectedDate?.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
                 </div>
               </div>
 
               <div>
-                <h1 className="text-[26px] font-black tracking-tight" style={{ color: colors.textPrimary }}>Escolha o horário</h1>
-                <p className="text-[14px] mt-0.5" style={{ color: colors.textSecondary }}>Horários disponíveis</p>
+                <h1 className="text-[26px] font-bold tracking-tight" style={{ color: colors.textPrimary }}>Escolha o horário</h1>
               </div>
 
               <div className="grid grid-cols-3 gap-3">
@@ -560,9 +528,8 @@ export default function BookingPage() {
                       style={{
                         background: occupied ? colors.border : selected ? colors.accent : colors.surface,
                         borderColor: occupied ? 'transparent' : selected ? colors.accent : colors.border,
-                        color: occupied ? `${colors.textSecondary}40` : selected ? colors.accentText : colors.textPrimary,
+                        color: occupied ? colors.textSecondary : selected ? colors.accentText : colors.textPrimary,
                         cursor: occupied ? 'not-allowed' : 'pointer',
-                        boxShadow: selected ? `0 8px 20px ${colors.accent}30` : undefined,
                         textDecoration: occupied ? 'line-through' : undefined,
                       }}
                     >
@@ -576,25 +543,23 @@ export default function BookingPage() {
 
           {/* ── Step 4: Dados ── */}
           {step === 4 && (
-            <motion.div key="s4" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} className="flex flex-col gap-5">
+            <motion.div key="s4" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.12 }} className="flex flex-col gap-5">
               <div>
-                <h1 className="text-[26px] font-black tracking-tight" style={{ color: colors.textPrimary }}>Seus dados</h1>
-                <p className="text-[14px] mt-0.5" style={{ color: colors.textSecondary }}>Quase lá! Preencha para confirmar</p>
+                <h1 className="text-[26px] font-bold tracking-tight" style={{ color: colors.textPrimary }}>Seus dados</h1>
               </div>
 
               {/* Booking summary */}
               <div className="p-4 rounded-2xl border" style={{ background: colors.surface, borderColor: colors.border }}>
-                <p className="text-[10px] font-black uppercase tracking-widest mb-3 flex items-center gap-1.5" style={{ color: colors.accent }}>
-                  <span className="w-1 h-3 rounded-full" style={{ background: colors.accent }} />
+                <p className="text-[13px] font-medium mb-3 flex items-center gap-1.5" style={{ color: colors.accentInk }}>
                   Resumo da reserva
                 </p>
                 <div className="flex items-center justify-between mb-2">
                   <span className="text-[16px] font-bold" style={{ color: colors.textPrimary }}>{selectedService?.name}</span>
-                  <span className="text-[16px] font-black" style={{ color: colors.accent }}>R$ {selectedService?.price}</span>
+                  <span className="text-[16px] font-bold" style={{ color: colors.accentInk }}>{reais(selectedService?.price)}</span>
                 </div>
                 <div className="flex items-center gap-4 text-[13px]" style={{ color: colors.textSecondary }}>
-                  <span className="flex items-center gap-1.5"><Calendar size={13} style={{ color: colors.accent }} /> {selectedDate?.toLocaleDateString('pt-BR')}</span>
-                  <span className="flex items-center gap-1.5"><Clock size={13} style={{ color: colors.accent }} /> {selectedTime}</span>
+                  <span className="flex items-center gap-1.5"><Calendar size={13} style={{ color: colors.accentInk }} /> {selectedDate?.toLocaleDateString('pt-BR')}</span>
+                  <span className="flex items-center gap-1.5"><Clock size={13} style={{ color: colors.accentInk }} /> {selectedTime}</span>
                 </div>
               </div>
 
@@ -606,7 +571,7 @@ export default function BookingPage() {
               <div className="flex flex-col gap-4">
                 {/* Name */}
                 <div className="flex flex-col gap-1.5">
-                  <label className="text-[11px] font-bold uppercase tracking-widest px-1" style={{ color: colors.textSecondary }}>Seu nome</label>
+                  <label className="text-[13px] font-medium px-1" style={{ color: colors.textSecondary }}>Seu nome</label>
                   <div className="relative">
                     <User className="absolute left-4 top-1/2 -translate-y-1/2" size={18} style={{ color: colors.textSecondary }} />
                     <input
@@ -625,8 +590,8 @@ export default function BookingPage() {
                 {/* Phone */}
                 <div className="flex flex-col gap-1.5">
                   <div className="flex items-center justify-between px-1">
-                    <label className="text-[11px] font-bold uppercase tracking-widest" style={{ color: colors.textSecondary }}>WhatsApp (opcional)</label>
-                    {phoneError && <span className="text-[10px] text-red-500 font-bold uppercase">Número inválido</span>}
+                    <label className="text-[13px] font-medium" style={{ color: colors.textSecondary }}>WhatsApp (opcional)</label>
+                    {phoneError && <span className="text-[13px] text-red-500 font-medium">Número inválido</span>}
                   </div>
                   <div className="relative">
                     <Phone className="absolute left-4 top-1/2 -translate-y-1/2" size={18} style={{ color: phoneError ? '#EF4444' : colors.textSecondary }} />
@@ -644,7 +609,7 @@ export default function BookingPage() {
 
                 {/* Notes */}
                 <div className="flex flex-col gap-1.5">
-                  <label className="text-[11px] font-bold uppercase tracking-widest px-1" style={{ color: colors.textSecondary }}>Observações (opcional)</label>
+                  <label className="text-[13px] font-medium px-1" style={{ color: colors.textSecondary }}>Observações (opcional)</label>
                   <div className="relative">
                     <MessageSquare className="absolute left-4 top-4" size={18} style={{ color: colors.textSecondary }} />
                     <textarea
@@ -661,8 +626,8 @@ export default function BookingPage() {
 
               {/* Trust badge */}
               <div className="flex items-center gap-2 px-1" style={{ color: colors.textSecondary }}>
-                <ShieldCheck size={14} style={{ color: colors.accent }} />
-                <p className="text-[11px]">Seus dados são usados apenas para confirmar o agendamento</p>
+                <ShieldCheck size={14} style={{ color: colors.accentInk }} />
+                <p className="text-[12px]">Seus dados são usados apenas para confirmar o agendamento</p>
               </div>
             </motion.div>
           )}
@@ -671,22 +636,22 @@ export default function BookingPage() {
       </main>
 
       {/* Sticky CTA */}
-      <div className="fixed bottom-0 left-0 right-0 z-40 backdrop-blur-xl border-t"
+      {((step === 2 && selectedDate) || (step === 3 && selectedTime) || step === 4) && <div className="fixed bottom-0 left-0 right-0 z-40 backdrop-blur-xl border-t"
         style={{ background: `${colors.pageBg}DD`, borderColor: colors.border }}
       >
         <div className="max-w-xl mx-auto px-5 py-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
           {step === 2 && selectedDate && (
             <button onClick={() => setStep(3)} className="w-full min-h-14 py-1.5 rounded-2xl font-bold text-[16px] active:scale-[0.98] transition-transform"
-              style={{ background: colors.accent, color: colors.accentText, boxShadow: `0 10px 30px ${colors.accent}40` }}
+              style={{ background: colors.accent, color: colors.accentText }}
             >
-              Escolher Horário
+              Ver horários
             </button>
           )}
           {step === 3 && selectedTime && (
             <button onClick={() => { setStep(4); step4EnteredAt.current = Date.now(); }} className="w-full min-h-14 py-1.5 rounded-2xl font-bold text-[16px] active:scale-[0.98] transition-transform"
-              style={{ background: colors.accent, color: colors.accentText, boxShadow: `0 10px 30px ${colors.accent}40` }}
+              style={{ background: colors.accent, color: colors.accentText }}
             >
-              Preencher Dados
+              Continuar
             </button>
           )}
           {step === 4 && (
@@ -697,25 +662,18 @@ export default function BookingPage() {
               style={{
                 background: !clientInfo.name.trim() ? colors.border : colors.accent,
                 color: !clientInfo.name.trim() ? colors.textSecondary : colors.accentText,
-                boxShadow: clientInfo.name.trim() ? `0 10px 30px ${colors.accent}40` : undefined,
               }}
             >
               {isSubmitting ? (
                 <div className="w-5 h-5 border-2 border-current border-t-transparent rounded-full animate-spin" />
               ) : (
-                'Confirmar Reserva'
+                'Reservar horário'
               )}
             </button>
           )}
         </div>
-      </div>
-
-      {/* Branding footer */}
-      <div className="pb-28 text-center">
-        <p className="text-[10px] uppercase tracking-[3px] font-bold" style={{ color: `${colors.textSecondary}50` }}>
-          {studio.studioName}
-        </p>
-      </div>
+      </div>}
+      <div className="pb-28" />
 
       {toast && <Toast message={toast.message} type={toast.type} isVisible={!!toast} onClose={() => setToast(null)} />}
     </div>
