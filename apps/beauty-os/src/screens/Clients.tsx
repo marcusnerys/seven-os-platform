@@ -204,7 +204,7 @@ export default function Clients() {
   });
 
   return (
-    <div className="relative h-full">
+    <div className="relative h-full mx-auto max-w-2xl">
     <div className="flex flex-col h-full overflow-x-hidden overflow-y-auto hide-scrollbar mx-auto max-w-2xl">
       <div className="px-5 shrink-0">
         <Cabecalho titulo={vertical.clientNounPlural} apoio={clients.length > 0 ? `${clients.length} ${clients.length === 1 ? 'pessoa' : 'pessoas'}` : undefined}>
@@ -294,7 +294,7 @@ export default function Clients() {
           {filteredClients.length === 0 && (
             clients.length === 0 ? (
               <div className="py-8 flex flex-col items-start gap-4">
-                <p className="text-[17px] leading-6 text-ios-text-primary max-w-[34ch]">{nenhum} {cliente} ainda. Traga os contatos do celular ou toque no + para cadastrar {fem ? 'a primeira' : 'o primeiro'}.</p>
+                <p className="text-[17px] leading-[1.41] text-ios-text-primary max-w-[34ch]">{nenhum} {cliente} ainda. Traga os contatos do celular ou toque no + para cadastrar {fem ? 'a primeira' : 'o primeiro'}.</p>
                 {podeEditar && <Button onClick={() => setIsImportarOpen(true)}><Contact size={18} /> Trazer da agenda do celular</Button>}
               </div>
             ) : (
@@ -315,7 +315,7 @@ export default function Clients() {
           setNewClient({ name: '', phone: '', email: '', tags: '', birthDate: '' });
           setIsAddModalOpen(true);
         }}
-        className="absolute bottom-4 right-4 w-14 h-14 rounded-full bg-ios-gold flex items-center justify-center text-[#0B0B0D] shadow-lg active:scale-95 transition-transform z-30"
+        className="absolute bottom-4 right-4 w-14 h-14 rounded-full bg-ios-gold flex items-center justify-center text-sobre-destaque shadow-lg active:scale-95 transition-transform z-30"
       >
         <Plus size={26} strokeWidth={2.4} />
       </button>}
@@ -412,7 +412,7 @@ export default function Clients() {
               <div className="flex items-center gap-4">
                 <Avatar fallback={clientFallback(selectedClient.name)} size="lg" />
                 <div className="flex-1 min-w-0">
-                  <h3 className="text-[20px] leading-6 font-bold text-ios-text-primary">{selectedClient.name}</h3>
+                  <h3 className="text-[20px] leading-[1.20] font-bold text-ios-text-primary">{selectedClient.name}</h3>
                   <button
                     type="button"
                     onClick={() => {

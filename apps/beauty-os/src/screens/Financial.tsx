@@ -206,7 +206,7 @@ export default function Financial() {
   };
 
   return (
-    <div className="relative h-full">
+    <div className="relative h-full mx-auto max-w-xl">
     <div className="overflow-y-auto h-full hide-scrollbar">
       <div className="mx-auto max-w-xl px-5 pb-28">
       <Cabecalho titulo="Financeiro" />
@@ -240,8 +240,8 @@ export default function Financial() {
             <motion.div key="resumo" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.1 }} className="flex flex-col gap-6">
               <section>
                 <p className="text-[15px] text-ios-text-secondary">{netProfit < 0 ? 'Faltou' : 'Sobrou'}</p>
-                <p className={cn('text-[36px] leading-[42px] font-bold tabular-nums tracking-tightest', netProfit < 0 ? 'text-perigo' : 'text-ios-text-primary')}>{reais(Math.abs(netProfit), true)}</p>
-                <dl className="mt-4 grid grid-cols-[repeat(auto-fit,minmax(130px,1fr))] gap-x-4 gap-y-3">
+                <p className={cn('text-[36px] leading-[1.17] font-bold tabular-nums tracking-tightest', netProfit < 0 ? 'text-perigo' : 'text-ios-text-primary')}>{reais(Math.abs(netProfit), true).replace(/\s/g, ' ')}</p>
+                <dl className="mt-4 grid grid-cols-[repeat(auto-fit,minmax(9em,1fr))] gap-x-4 gap-y-3">
                   {([['Entrou', totalRevenue, 'text-entrou'], ['Saiu', totalExpenses, 'text-ios-text-primary']] as const).map(([rotulo, valor, cor]) => (
                     <div key={rotulo}>
                       <dt className="text-[14px] text-ios-text-secondary">{rotulo}</dt>
@@ -363,7 +363,7 @@ export default function Financial() {
           onClick={() => setIsFabOpen(v => !v)}
           aria-expanded={isFabOpen}
           aria-label={isFabOpen ? 'Fechar' : 'Lançar'}
-          className={cn('w-14 h-14 rounded-full flex items-center justify-center shadow-lg active:scale-95 transition-transform', isFabOpen ? 'bg-ios-surface border border-white/15 text-ios-text-primary' : 'bg-ios-gold text-[#0B0B0D]')}
+          className={cn('w-14 h-14 rounded-full flex items-center justify-center shadow-lg active:scale-95 transition-transform', isFabOpen ? 'bg-ios-surface border border-white/15 text-ios-text-primary' : 'bg-ios-gold text-sobre-destaque')}
         >
           {isFabOpen ? <X size={24} /> : <Plus size={26} strokeWidth={2.4} />}
         </button>

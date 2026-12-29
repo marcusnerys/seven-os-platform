@@ -46,10 +46,10 @@ export function Dias({ dias, horarios, escolhido, hoje, aoEscolher }: {
             aria-label={`${diaPorExtenso(dia)}, ${n === 0 ? 'livre' : n === 1 ? '1 horário' : `${n} horários`}`}
             className={cn(
               'min-h-11 min-w-0 rounded-xl flex flex-col items-center justify-center gap-1 text-[17px] font-semibold tabular-nums',
-              sel ? 'bg-ios-gold text-[#0B0B0D]' : dia === hoje ? 'text-ios-gold' : 'text-ios-text-primary active:bg-white/8'
+              sel ? 'bg-ios-gold text-sobre-destaque' : dia === hoje ? 'text-ios-gold' : 'text-ios-text-primary active:bg-white/8'
             )}
           >
-            <span className="leading-5">{Number(dia.slice(8))}</span>
+            <span className="leading-[1.25]">{Number(dia.slice(8))}</span>
             <span className={cn('h-[3px] w-5 rounded-full overflow-hidden', carga > 0 && (sel ? 'bg-[#0B0B0D]/25' : 'bg-white/12'))}>
               {carga > 0 && <span className={cn('block h-full rounded-full', sel ? 'bg-[#0B0B0D]' : 'bg-white/70')} style={{ width: `${Math.max(20, carga * 100)}%` }} />}
             </span>

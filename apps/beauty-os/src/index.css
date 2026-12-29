@@ -13,6 +13,7 @@
   
   /* Entrou, saiu e erro. A cor do negócio fica para ação, seleção e "agora". */
   --color-entrou: #4CC38A;
+  --color-sobre-destaque: #0B0B0D;
   --color-perigo: #FF7B7B;
   /* A cor do negócio quando ela é letra: no tema claro, escurecida. */
   --color-destaque-texto: var(--color-ios-gold);

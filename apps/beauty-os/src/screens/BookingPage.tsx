@@ -44,7 +44,7 @@ function makeColors(accent: string, bg: 'dark' | 'light') {
     surface: isDark ? '#151518' : '#FFFFFF',
     surfaceAlt: isDark ? '#1C1C1E' : '#F0F0F5',
     textPrimary: isDark ? '#F5F5F7' : '#1C1C1E',
-    textSecondary: isDark ? '#8E8E93' : '#6B6B70',
+    textSecondary: isDark ? '#8E8E93' : '#5E5E63',
     border: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.08)',
     accent,
     // Dourado ou ciano como letra sobre branco não se lê: escurece no claro.

@@ -125,7 +125,7 @@ export default function Automation() {
   };
 
   return (
-    <div className="flex flex-col h-full bg-ios-bg overflow-y-auto hide-scrollbar pb-12">
+    <div className="h-full overflow-y-auto hide-scrollbar"><div className="mx-auto max-w-xl flex flex-col pb-12">
       <div className="px-3 pr-5 flex items-start">
         <BotaoIcone rotulo="Voltar" onClick={() => setActiveTab('more')} className="mt-3.5 text-ios-text-secondary"><ChevronLeft size={24} /></BotaoIcone>
         <div className="flex-1 min-w-0">
@@ -134,7 +134,7 @@ export default function Automation() {
       </div>
 
       <div className="px-5 flex flex-col gap-4">
-        <p className="text-[14px] leading-5 text-ios-text-secondary">O que está entre chaves o app troca sozinho: {'{{nome}}, {{servico}}, {{data}}, {{hora}}, {{empresa}} e {{saudacao}}'}.</p>
+        <p className="text-[14px] leading-[1.43] text-ios-text-secondary">O que está entre chaves o app troca sozinho: {'{{nome}}, {{servico}}, {{data}}, {{hora}}, {{empresa}} e {{saudacao}}'}.</p>
         {[...templates].sort((a, b) => {
             const order = ['welcome', 'confirmation', 'reminder', 'post_attendance', 'birthday', 'custom'];
             return order.indexOf(a.type) - order.indexOf(b.type);
@@ -247,7 +247,7 @@ export default function Automation() {
                                   : "bg-white/6 border-transparent text-ios-text-secondary"
                               )}
                             >
-                              <span className="text-[14px] font-medium leading-5">{seg.label}</span>
+                              <span className="text-[14px] font-medium leading-[1.43]">{seg.label}</span>
                             </button>
                           ))}
                         </div>
@@ -292,7 +292,7 @@ export default function Automation() {
                           </div>
                         ))}
                       </div>
-                      <p className="text-[14px] leading-5 text-ios-text-secondary">
+                      <p className="text-[14px] leading-[1.43] text-ios-text-secondary">
                         Enviar abre o WhatsApp com a mensagem pronta. Quem manda é você.
                       </p>
                     </>
@@ -304,6 +304,7 @@ export default function Automation() {
         </div>
 
       </div>
+      </div>
 
       <AnimatePresence>
         {isPreviewOpen && (
@@ -313,7 +314,7 @@ export default function Automation() {
             title="Como a mensagem chega"
           >
              <div className="flex flex-col gap-5">
-                <p className="p-4 rounded-2xl rounded-tl-md bg-white/8 text-[16px] text-ios-text-primary leading-6 whitespace-pre-wrap">{previewContent}</p>
+                <p className="p-4 rounded-2xl rounded-tl-md bg-white/8 text-[16px] text-ios-text-primary leading-[1.50] whitespace-pre-wrap">{previewContent}</p>
                 <Button variant="secondary" onClick={() => setIsPreviewOpen(false)} className="w-full">Fechar</Button>
              </div>
           </Modal>

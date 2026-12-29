@@ -124,7 +124,7 @@ export default function Login() {
                 transition={{ duration: 0.12 }}
                 className="flex flex-col gap-5"
               >
-                <h1 className="text-[28px] leading-9 font-bold text-ios-text-primary">
+                <h1 className="text-[28px] leading-[1.29] font-bold text-ios-text-primary">
                   {mode === 'email' ? 'Entre na sua conta' : mode === 'register' ? 'Crie sua conta' : 'Recupere sua senha'}
                 </h1>
 
@@ -168,7 +168,7 @@ export default function Login() {
                     </div>
                   )}
 
-                  {error && <p className="text-[15px] leading-5 text-perigo" role="alert">{error}</p>}
+                  {error && <p className="text-[15px] leading-[1.33] text-perigo" role="alert">{error}</p>}
                   {needsConfirmation && (
                     <button
                       type="button"
@@ -178,7 +178,7 @@ export default function Login() {
                       Reenviar link de confirmação
                     </button>
                   )}
-                  {success && <p className="text-[15px] leading-5 text-entrou" role="status">{success}</p>}
+                  {success && <p className="text-[15px] leading-[1.33] text-entrou" role="status">{success}</p>}
 
                   <Button type="submit" loading={loading} className="w-full min-h-14 py-1.5 mt-2">
                     {mode === 'email' ? 'Entrar' : mode === 'register' ? 'Criar conta' : 'Mandar link por e-mail'}

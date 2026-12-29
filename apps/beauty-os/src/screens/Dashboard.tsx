@@ -212,7 +212,8 @@ export default function Dashboard() {
   };
 
   const atalhos = [
-    ...(veAgenda ? [{ rotulo: 'Marcar horário', icone: CalendarPlus, acao: () => abrir('agenda', 'appointment') }] : []),
+    // Com o dia vazio, marcar já é o botão grande lá em cima.
+    ...(veAgenda && faltam.length > 0 ? [{ rotulo: 'Marcar horário', icone: CalendarPlus, acao: () => abrir('agenda', 'appointment') }] : []),
     ...(gravaClientes ? [{ rotulo: `Nov${vertical.clientGender === 'f' ? 'a' : 'o'} ${vertical.clientNoun.toLowerCase()}`, icone: UserPlus, acao: () => abrir('clients', 'client') }] : []),
     ...(veFinanceiro ? [
       { rotulo: agenda ? 'Lançar venda' : 'Lançar entrada', icone: ArrowDownLeft, acao: () => abrir('financial', 'revenue') },
@@ -268,7 +269,7 @@ export default function Dashboard() {
       {veAgenda ? (
         <section className="flex flex-col">
           <p className="text-[14px] text-ios-text-secondary">{diaPorExtenso(today)}</p>
-          <h1 className="text-[30px] leading-9 font-bold text-ios-text-primary mt-0.5">{tituloDoDia}</h1>
+          <h1 className="text-[30px] leading-[1.20] font-bold text-ios-text-primary mt-0.5">{tituloDoDia}</h1>
           {veFinanceiro && previstoHoje > 0 && (
             <p className="text-[15px] text-ios-text-secondary mt-1">{reais(previstoHoje)} em atendimentos marcados</p>
           )}
@@ -309,7 +310,7 @@ export default function Dashboard() {
       ) : (
         <section>
           <p className="text-[14px] text-ios-text-secondary">{diaPorExtenso(today)}</p>
-          <h1 className="text-[30px] leading-9 font-bold text-ios-text-primary mt-0.5">{settings.studioName || 'Meu Negócio'}</h1>
+          <h1 className="text-[30px] leading-[1.20] font-bold text-ios-text-primary mt-0.5">{settings.studioName || 'Meu Negócio'}</h1>
         </section>
       )}
 
@@ -347,7 +348,7 @@ export default function Dashboard() {
             <span className="text-[15px] text-ios-text-secondary">{sobrou < 0 ? 'Faltou' : 'Sobrou'} em {nomeDoMes}</span>
             <ChevronRight size={18} className="text-ios-text-secondary" />
           </span>
-          <span className={cn('block text-[28px] leading-9 font-bold tabular-nums mt-0.5', sobrou < 0 ? 'text-perigo' : 'text-ios-text-primary')}>{reais(Math.abs(sobrou), true)}</span>
+          <span className={cn('block text-[28px] leading-[1.29] font-bold tabular-nums mt-0.5', sobrou < 0 ? 'text-perigo' : 'text-ios-text-primary')}>{reais(Math.abs(sobrou), true)}</span>
           <span className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-[15px] tabular-nums">
             <span className="text-ios-text-secondary">Entrou <span className="font-semibold text-entrou">{reais(entrou)}</span></span>
             <span className="text-ios-text-secondary">Saiu <span className="font-semibold text-ios-text-primary">{reais(saiu)}</span></span>
@@ -361,7 +362,7 @@ export default function Dashboard() {
       {atalhos.length > 0 && (
         <div className="mt-6 grid grid-cols-2 gap-2">
           {atalhos.map(a => (
-            <button key={a.rotulo} type="button" onClick={a.acao} className="min-h-13 px-3.5 py-2 rounded-[14px] bg-white/6 flex items-center gap-2.5 text-left text-[15px] font-medium leading-5 text-ios-text-primary active:bg-white/10">
+            <button key={a.rotulo} type="button" onClick={a.acao} className="min-h-13 px-3.5 py-2 rounded-[14px] bg-white/6 flex items-center gap-2.5 text-left text-[15px] font-medium leading-[1.33] text-ios-text-primary active:bg-white/10">
               <a.icone size={19} className="shrink-0 text-ios-text-secondary" />
               <span className="min-w-0">{a.rotulo}</span>
             </button>
@@ -369,13 +370,31 @@ export default function Dashboard() {
         </div>
       )}
 
+      {/* Sem agenda, o que interessa no dia a dia é o último dinheiro que andou. */}
+      {veFinanceiro && !veAgenda && transactions.length > 0 && (
+        <section className="mt-6">
+          <h2 className="text-[17px] font-semibold text-ios-text-primary pb-1">Últimos lançamentos</h2>
+          <ul className="divide-y divide-ios-border">
+            {[...transactions].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5).map(t => (
+              <li key={t.id} className="flex items-center justify-between gap-3 py-2.5">
+                <span className="min-w-0">
+                  <span className="block text-[16px] text-ios-text-primary truncate">{t.description || t.category}</span>
+                  <span className="block text-[14px] text-ios-text-secondary">{t.date.slice(8, 10)}/{t.date.slice(5, 7)}</span>
+                </span>
+                <span className={cn('shrink-0 text-[16px] font-semibold tabular-nums', t.type === 'revenue' ? 'text-entrou' : 'text-ios-text-primary')}>{reais(t.type === 'revenue' ? t.amount : -t.amount, true)}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       <figure className="mt-8">
-        <blockquote className="text-[17px] leading-7 text-ios-text-primary text-pretty">{verse.text}</blockquote>
+        <blockquote className="text-[17px] leading-[1.65] text-ios-text-primary text-pretty">{verse.text}</blockquote>
         <figcaption className="text-[14px] text-ios-text-secondary mt-1">{verse.ref}</figcaption>
       </figure>
 
       {weather && (
-        <p className="mt-6 text-[14px] leading-5 text-ios-text-secondary">
+        <p className="mt-6 text-[14px] leading-[1.43] text-ios-text-secondary">
           <span className="font-semibold text-ios-text-primary">{weather.temp}° em {weather.city}</span>, {weather.condition.toLowerCase()}. {weather.tip}
         </p>
       )}

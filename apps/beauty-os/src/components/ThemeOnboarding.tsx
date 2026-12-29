@@ -29,6 +29,9 @@ type Step = typeof PASSOS_COM_AGENDA[number];
 
 function applyTheme(accent: string, bg: 'dark' | 'light') {
   const root = document.documentElement;
+  // Texto dentro do botão: tinta em quase toda cor, branco nas escuras (roxo).
+  const [r, g, b] = [1, 3, 5].map(n => { const v = parseInt(accent.slice(n, n + 2), 16) / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
+  root.style.setProperty('--color-sobre-destaque', 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.18 ? '#FFFFFF' : '#0B0B0D');
   root.style.setProperty('--color-ios-gold', accent);
 
   if (bg === 'dark') {
@@ -38,6 +41,8 @@ function applyTheme(accent: string, bg: 'dark' | 'light') {
     root.style.setProperty('--color-ios-text-secondary', '#8E8E93');
     root.style.setProperty('--color-ios-border', 'rgba(255,255,255,0.08)');
     root.style.setProperty('--color-ios-glass', 'rgba(255,255,255,0.04)');
+    // Calendário e relógio nativos: sem isto o ícone sai preto no fundo preto.
+    root.style.colorScheme = 'dark';
     root.style.setProperty('--color-white', '#FFFFFF');
     root.style.setProperty('--color-entrou', '#4CC38A');
     root.style.setProperty('--color-perigo', '#FF7B7B');
@@ -46,13 +51,14 @@ function applyTheme(accent: string, bg: 'dark' | 'light') {
     root.style.setProperty('--color-ios-bg', '#F2F2F7');
     root.style.setProperty('--color-ios-surface', '#FFFFFF');
     root.style.setProperty('--color-ios-text-primary', '#1C1C1E');
-    root.style.setProperty('--color-ios-text-secondary', '#6B6B70');
+    root.style.setProperty('--color-ios-text-secondary', '#5E5E63');
     root.style.setProperty('--color-ios-border', 'rgba(0,0,0,0.08)');
     root.style.setProperty('--color-ios-glass', 'rgba(0,0,0,0.03)');
     // O app inteiro usa text-white, bg-white/5 e border-white/10. No tema claro
     // isso era branco sobre branco: títulos de janela e campos sumiam. Virando
     // tinta aqui, o véu clareia no escuro e escurece no claro. Onde o branco é
     // branco mesmo (texto sobre botão vermelho ou verde), o código usa #fff.
+    root.style.colorScheme = 'light';
     root.style.setProperty('--color-white', '#1C1C1E');
     root.style.setProperty('--color-entrou', '#1A7A48');
     root.style.setProperty('--color-perigo', '#C4302B');
@@ -109,7 +115,7 @@ export function Onboarding() {
   const ultimo = stepIndex >= STEPS.length - 1;
 
   const textPrimary = selectedBg === 'dark' ? '#F5F5F7' : '#1C1C1E';
-  const textSecondary = selectedBg === 'dark' ? '#8E8E93' : '#6B6B70';
+  const textSecondary = selectedBg === 'dark' ? '#8E8E93' : '#5E5E63';
   const surface = selectedBg === 'dark' ? '#151518' : '#FFFFFF';
 
   useEffect(() => () => { if (previa) URL.revokeObjectURL(previa); }, [previa]);

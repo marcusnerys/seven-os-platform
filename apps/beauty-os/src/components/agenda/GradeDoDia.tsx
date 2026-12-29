@@ -84,16 +84,16 @@ export function GradeDoDia({ horarios, ehHoje, passado, agora, nomeDe, aoAbrir, 
             }}
           >
             <button type="button" onClick={() => aoAbrir(a)} className={cn('flex-1 min-w-0 px-3 text-left active:bg-white/8', curto ? 'py-1 flex items-center gap-2' : 'py-2 flex flex-col')}>
-              <span className={cn('min-w-0 truncate text-[15px] font-semibold leading-5', feito ? 'text-ios-text-secondary' : 'text-ios-text-primary')}>
+              <span className={cn('min-w-0 truncate text-[15px] font-semibold leading-[1.33]', feito ? 'text-ios-text-secondary' : 'text-ios-text-primary')}>
                 {feito && <Check size={14} className="inline -mt-0.5 mr-1" aria-label="Concluído" />}
                 {nomeDe(a)}
               </span>
-              <span className={cn('min-w-0 truncate text-[13px] leading-[18px]', feito ? 'text-ios-text-secondary' : 'text-ios-text-primary/75', curto && 'flex-1')}>
+              <span className={cn('min-w-0 truncate text-[13px] leading-[1.38]', feito ? 'text-ios-text-secondary' : 'text-ios-text-primary/75', curto && 'flex-1')}>
                 {a.service}
                 {!curto && sozinho && a.price > 0 && ` · ${reais(a.price)}`}
               </span>
               {!curto && (
-                <span className={cn('min-w-0 truncate text-[13px] leading-[18px] tabular-nums', feito ? 'text-ios-text-secondary' : 'text-ios-text-primary/75')}>
+                <span className={cn('min-w-0 truncate text-[13px] leading-[1.38] tabular-nums', feito ? 'text-ios-text-secondary' : 'text-ios-text-primary/75')}>
                   {a.time.slice(0, 5)} às {emHora(ini + (a.duration || 60))}
                   {pendente && <span className="text-ios-gold font-medium"> · a confirmar</span>}
                 </span>
@@ -121,7 +121,7 @@ export function GradeDoDia({ horarios, ehHoje, passado, agora, nomeDe, aoAbrir, 
           style={{ gridRow: Math.floor((agora - inicio) / PASSO) + 1, gridColumn: '1 / -1' }}
         >
           <div className="absolute inset-x-0 flex items-center -translate-y-1/2" style={{ top: ((agora - inicio) % PASSO) / PASSO * ALTURA_DA_LINHA }}>
-            <span className="text-[12px] font-semibold tabular-nums rounded-md bg-ios-gold text-[#0B0B0D] px-1 leading-[18px]">{emHora(agora)}</span>
+            <span className="text-[12px] font-semibold tabular-nums rounded-md bg-ios-gold text-sobre-destaque px-1 leading-[1.50]">{emHora(agora)}</span>
             <span className="flex-1 h-[1.5px] bg-ios-gold" />
           </div>
         </div>

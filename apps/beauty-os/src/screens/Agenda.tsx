@@ -248,7 +248,7 @@ export default function Agenda() {
   const statusDito: Record<string, string> = { Pendente: 'A confirmar', Confirmado: 'Confirmado', 'Concluído': 'Concluído', Cancelado: 'Cancelado' };
 
   return (
-    <div className="relative h-full">
+    <div className="relative h-full mx-auto max-w-2xl">
     <div className="flex flex-col h-full overflow-x-hidden overflow-y-auto hide-scrollbar mx-auto max-w-2xl">
       <div className="px-5 shrink-0">
         <Cabecalho
@@ -317,7 +317,7 @@ export default function Agenda() {
         type="button"
         onClick={() => novoEm()}
         aria-label="Marcar horário"
-        className="absolute bottom-4 right-4 w-14 h-14 rounded-full bg-ios-gold text-[#0B0B0D] shadow-lg flex items-center justify-center active:scale-95 transition-transform z-30"
+        className="absolute bottom-4 right-4 w-14 h-14 rounded-full bg-ios-gold text-sobre-destaque shadow-lg flex items-center justify-center active:scale-95 transition-transform z-30"
       >
         <Plus size={26} strokeWidth={2.4} />
       </button>
@@ -451,7 +451,7 @@ export default function Agenda() {
               <div className="flex items-center gap-4">
                 <Avatar fallback={getClientName(selectedAppointment).charAt(0)} size="lg" />
                 <div className="flex-1 min-w-0">
-                  <h3 className="text-[20px] leading-6 font-bold text-ios-text-primary">{getClientName(selectedAppointment)}</h3>
+                  <h3 className="text-[20px] leading-[1.20] font-bold text-ios-text-primary">{getClientName(selectedAppointment)}</h3>
                   <p className="text-[16px] text-ios-text-secondary mt-0.5">{selectedAppointment.service}</p>
                 </div>
               </div>

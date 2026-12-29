@@ -26,7 +26,7 @@ export function Cabecalho({ titulo, apoio, children }: { titulo: React.ReactNode
   return (
     <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 pt-5 pb-4 shrink-0">
       <div className="min-w-0 basis-[min-content] flex-1">
-        <h1 className="text-[28px] leading-8 font-bold text-ios-text-primary">{titulo}</h1>
+        <h1 className="text-[28px] leading-[1.14] font-bold text-ios-text-primary">{titulo}</h1>
         {apoio && <p className="text-[14px] text-ios-text-secondary mt-0.5">{apoio}</p>}
       </div>
       {children && <div className="flex items-center gap-1 shrink-0">{children}</div>}
@@ -81,7 +81,7 @@ export function Avatar({ src, fallback, size = 'md' }: { src?: string, fallback:
 
 export function Button({ children, className, variant = 'primary', loading, disabled, ...props }: { children: React.ReactNode, variant?: 'primary' | 'secondary' | 'ghost', loading?: boolean, className?: string } & React.ButtonHTMLAttributes<HTMLButtonElement>) {
   const variants = {
-    primary: "bg-ios-gold text-[#0B0B0D] font-semibold",
+    primary: "bg-ios-gold text-sobre-destaque font-semibold",
     secondary: "bg-white/8 text-ios-text-primary font-semibold border border-transparent",
     ghost: "text-ios-text-secondary hover:text-white transition-colors",
   };
@@ -166,8 +166,8 @@ export function PWAInstallPrompt() {
   if (!show) return null;
 
   return (
-    <div className="shrink-0 bg-ios-surface border-t border-ios-border pl-5 pr-2 py-2 flex items-center gap-2">
-      <p className="flex-1 min-w-0 text-[14px] leading-5 text-ios-text-secondary">
+    <div className="bg-ios-surface border-t border-ios-border"><div className="mx-auto max-w-xl pl-5 pr-2 py-2 flex items-center gap-2">
+      <p className="flex-1 min-w-0 text-[14px] leading-[1.43] text-ios-text-secondary">
         <span className="font-semibold text-ios-text-primary">Deixe o app na tela inicial.</span>{' '}
         {platform === 'ios' ? 'Toque em Compartilhar e em "Adicionar à Tela de Início".' : 'No menu do navegador, toque em "Adicionar à tela inicial".'}
       </p>
@@ -181,7 +181,7 @@ export function PWAInstallPrompt() {
       >
         <X size={20} />
       </BotaoIcone>
-    </div>
+    </div></div>
   );
 }
 
@@ -219,7 +219,7 @@ export function Modal({ isOpen, onClose, title, children, footer }: { isOpen: bo
         onClick={e => e.stopPropagation()}
       >
         <div className="pl-5 pr-2 py-2 min-h-16 flex items-center justify-between gap-3 z-10 shrink-0">
-          <h2 className="text-[20px] font-bold text-ios-text-primary leading-6 min-w-0">{title}</h2>
+          <h2 className="text-[20px] font-bold text-ios-text-primary leading-[1.20] min-w-0">{title}</h2>
           <BotaoIcone rotulo="Fechar" onClick={onClose} className="text-ios-text-secondary">
             <X size={22} />
           </BotaoIcone>

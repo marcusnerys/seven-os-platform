@@ -47,7 +47,7 @@ export default function BottomNav({ activeTab, onTabChange }: BottomNavProps) {
                 type="button"
                 onClick={() => setIsVoiceActive(true)}
                 aria-label="Falar com o assistente"
-                className="w-12 h-12 shrink-0 mx-1 rounded-full flex items-center justify-center bg-ios-gold text-[#0B0B0D] active:scale-95 transition-transform"
+                className="w-12 h-12 shrink-0 mx-0.5 rounded-full flex items-center justify-center bg-ios-gold text-sobre-destaque active:scale-95 transition-transform"
               >
                 <Icon size={24} />
               </button>
@@ -61,12 +61,12 @@ export default function BottomNav({ activeTab, onTabChange }: BottomNavProps) {
               onClick={() => onTabChange(tab.id)}
               aria-current={isActive ? 'page' : undefined}
               className={cn(
-                "flex flex-col items-center justify-center gap-1 min-h-14 grow basis-0 min-w-[min(44px,13%)] transition-colors",
+                "flex flex-col items-center justify-center gap-1 min-h-14 grow basis-auto min-w-[min(44px,13%)] transition-colors",
                 isActive ? "text-ios-text-primary" : "text-ios-text-secondary"
               )}
             >
               <Icon size={23} strokeWidth={isActive ? 2.4 : 1.8} />
-              <span className={cn("text-[12px] leading-4 max-w-full truncate @max-[250px]:sr-only", isActive ? "font-semibold" : "font-medium")}>{tab.label}</span>
+              <span className={cn("text-[12px] leading-[1.33] tracking-[-0.01em] max-w-full truncate @max-[250px]:sr-only", isActive ? "font-semibold" : "font-medium")}>{tab.label}</span>
             </button>
           );
         })}

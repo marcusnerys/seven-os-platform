@@ -262,7 +262,7 @@ export default function More() {
           </button>
           <input type="file" ref={fileInputRef} className="hidden" accept="image/*" onChange={handleFileChange} />
           <div className="flex-1 min-w-0">
-            <p className="text-[19px] leading-6 font-bold text-ios-text-primary">{settings.studioName || user?.user_metadata?.full_name || 'Usuário'}</p>
+            <p className="text-[19px] leading-[1.26] font-bold text-ios-text-primary">{settings.studioName || user?.user_metadata?.full_name || 'Usuário'}</p>
             <p className="text-[15px] text-ios-text-secondary break-words">{user?.email}</p>
           </div>
         </div>
@@ -379,7 +379,7 @@ export default function More() {
                   {services.map(s => (
                     <div key={s.id} className="py-2.5 flex items-center justify-between gap-3">
                       <div className="min-w-0">
-                        <p className="text-[16px] font-semibold leading-5 break-words" style={{ color: textPrimary }}>{s.name}</p>
+                        <p className="text-[16px] font-semibold leading-[1.25] break-words" style={{ color: textPrimary }}>{s.name}</p>
                         <p className="text-[14px] text-ios-text-secondary">{reais(s.price)} · {s.duration} min</p>
                       </div>
                       <button
