@@ -139,11 +139,11 @@ export function AutomationService() {
               </div>
 
               <div className="flex gap-3 mt-1">
-                <Button onClick={handleSendAll} className="flex-1 h-12 shadow-lg shadow-ios-gold/20 font-bold">
+                <Button onClick={handleSendAll} className="flex-1 min-h-12 py-1.5 shadow-lg shadow-ios-gold/20 font-bold">
                   <MessageCircle size={18} className="mr-2" />
                   {pendingBirthdays.length > 1 ? 'Próximo Parabéns' : 'Enviar Parabéns'}
                 </Button>
-                <Button variant="secondary" onClick={handleDismiss} className="h-12 border-none">
+                <Button variant="secondary" onClick={handleDismiss} className="min-h-12 py-1.5 border-none">
                   Ignorar
                 </Button>
               </div>

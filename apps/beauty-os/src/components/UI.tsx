@@ -47,8 +47,8 @@ export function Avatar({ src, fallback, size = 'md' }: { src?: string, fallback:
   };
   
   return (
-    <div className={cn("rounded-full bg-linear-to-br from-[#333] to-[#555] flex items-center justify-center border border-ios-border text-ios-gold font-bold", sizes[size])}>
-      {src ? <img src={src} alt={fallback} className="w-full h-full object-cover rounded-full" referrerPolicy="no-referrer" /> : <span>{fallback}</span>}
+    <div className={cn("shrink-0 rounded-full bg-linear-to-br from-[#333] to-[#555] flex items-center justify-center border border-ios-border text-ios-gold font-bold", sizes[size])}>
+      {src ? <img src={src} alt={fallback} className="w-full h-full object-cover rounded-full" referrerPolicy="no-referrer" /> : <span>{fallback.slice(0, 2)}</span>}
     </div>
   );
 }
@@ -65,7 +65,7 @@ export function Button({ children, className, variant = 'primary', loading, disa
       whileTap={!disabled && !loading ? { scale: 0.96, opacity: 0.9 } : {}}
       disabled={disabled || loading}
       className={cn(
-        "px-6 h-[52px] rounded-[18px] text-[15px] flex items-center justify-center gap-2 transition-all active:opacity-80 active:translate-y-0.5", 
+        "px-6 py-1.5 min-h-[52px] rounded-[18px] text-[15px] flex items-center justify-center gap-2 transition-all active:opacity-80 active:translate-y-0.5", 
         variants[variant], 
         (disabled || loading) && "opacity-50 cursor-not-allowed",
         className
@@ -195,22 +195,23 @@ export function Modal({ isOpen, onClose, title, children, footer }: { isOpen: bo
         className="bg-ios-surface w-full max-w-[430px] rounded-t-[40px] sm:rounded-[32px] border-t border-x sm:border border-white/10 overflow-hidden flex flex-col max-h-[95vh] shadow-[0_-20px_40px_rgba(0,0,0,0.4)] relative"
         onClick={e => e.stopPropagation()}
       >
-        <div className="p-6 pb-4 flex items-center justify-between border-b border-white/5 bg-ios-surface/80 backdrop-blur-md z-10 shrink-0">
-          <div className="flex flex-col gap-0.5">
+        <div className="p-6 pb-4 flex flex-wrap items-center justify-between gap-3 border-b border-white/5 bg-ios-surface/80 backdrop-blur-md z-10 shrink-0">
+          <div className="flex flex-col gap-0.5 flex-1 basis-[min-content]">
             <p className="text-[10px] font-bold text-ios-gold uppercase tracking-[1.5px] opacity-70">{nomeDoNegocio || 'Leshanot OS'}</p>
             <h2 className="text-[22px] font-bold tracking-tightest text-white leading-tight">{title}</h2>
           </div>
-          <button onClick={onClose} className="bg-white/5 p-3 rounded-full text-ios-text-secondary active:opacity-50 transition-opacity">
+          <button onClick={onClose} className="shrink-0 bg-white/5 p-3 rounded-full text-ios-text-secondary active:opacity-50 transition-opacity">
              <span className="text-xs font-bold px-1">Fechar</span>
           </button>
         </div>
         
-        <div className="p-6 pt-8 overflow-y-auto hide-scrollbar flex-1 pb-[140px]">
+        <div className={cn("p-6 pt-8 overflow-y-auto hide-scrollbar flex-1 min-h-0", !footer && "pb-[140px]")}>
           {children}
         </div>
 
         {footer && (
-          <div className="absolute bottom-0 left-0 right-0 p-6 pb-10 border-t border-white/5 bg-[#0B0B0D]/95 backdrop-blur-2xl z-20 shrink-0">
+          // No fluxo, não flutuando: o rodapé com duas linhas de botões cobria o fim do conteúdo.
+          <div className="p-6 pb-10 border-t border-white/5 bg-[#0B0B0D]/95 z-20 shrink-0 max-h-[45vh] overflow-y-auto hide-scrollbar">
             <div className="max-w-[400px] mx-auto">
               {footer}
             </div>

@@ -438,7 +438,7 @@ export function Onboarding() {
                 <button
                   type="submit"
                   disabled={!novoServico.nome.trim() || salvandoServico}
-                  className="h-12 rounded-xl text-[15px] font-bold text-black disabled:opacity-40"
+                  className="min-h-12 py-1.5 rounded-xl text-[15px] font-bold text-black disabled:opacity-40"
                   style={{ background: selectedAccent }}
                 >
                   {salvandoServico ? 'Salvando...' : 'Adicionar'}
@@ -497,7 +497,7 @@ export function Onboarding() {
           <button
             onClick={avancar}
             disabled={!canAdvance || saving}
-            className="w-full h-14 rounded-2xl font-bold text-[16px] text-black transition-all active:scale-95 disabled:opacity-40"
+            className="w-full min-h-14 py-1.5 rounded-2xl font-bold text-[16px] text-black transition-all active:scale-95 disabled:opacity-40"
             style={{ background: selectedAccent }}
           >
             {saving ? 'Salvando...' : step === 'servicos' && services.length === 0 ? 'Pular por agora' : 'Próximo'}
@@ -506,7 +506,7 @@ export function Onboarding() {
           <button
             onClick={handleFinish}
             disabled={saving || revisandoContatos}
-            className="w-full h-14 rounded-2xl font-bold text-[16px] text-black transition-all active:scale-95 disabled:opacity-60"
+            className="w-full min-h-14 py-1.5 rounded-2xl font-bold text-[16px] text-black transition-all active:scale-95 disabled:opacity-60"
             style={{ background: selectedAccent }}
           >
             {saving ? 'Salvando...' : revisandoContatos ? 'Importe ou cancele os contatos acima' : 'Começar a usar'}
@@ -516,7 +516,7 @@ export function Onboarding() {
         {stepIndex > 0 && (
           <button
             onClick={() => setStepIndex(stepIndex - 1)}
-            className="w-full h-10 text-[13px] font-medium flex items-center justify-center gap-1.5"
+            className="w-full min-h-10 py-1.5 text-[13px] font-medium flex items-center justify-center gap-1.5"
             style={{ color: textSecondary }}
           >
             <ArrowLeft size={14} /> Voltar

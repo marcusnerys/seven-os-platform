@@ -76,11 +76,11 @@ export function CobrarPix({ cliente, valorInicial, aoFechar }: {
                 className="min-h-[88px] p-3 rounded-xl bg-ios-bg border border-ios-border text-ios-text-secondary text-[12px] font-mono break-all resize-none"
               />
             )}
-            <div className="flex gap-2">
-              <button onClick={copiar} disabled={!codigo} className="flex-1 h-12 rounded-2xl border border-ios-border text-ios-text-primary text-[14px] font-semibold flex items-center justify-center gap-1.5 disabled:opacity-40">
+            <div className="flex flex-wrap gap-2">
+              <button onClick={copiar} disabled={!codigo} className="flex-auto px-2 min-h-12 py-1.5 rounded-2xl border border-ios-border text-ios-text-primary text-[14px] font-semibold flex items-center justify-center gap-1.5 disabled:opacity-40">
                 <Copy size={16} /> Copiar código
               </button>
-              <button onClick={enviar} disabled={!codigo} className="flex-1 h-12 rounded-2xl bg-ios-gold text-[#111214] text-[14px] font-bold flex items-center justify-center gap-1.5 disabled:opacity-40">
+              <button onClick={enviar} disabled={!codigo} className="flex-auto px-2 min-h-12 py-1.5 rounded-2xl bg-ios-gold text-[#111214] text-[14px] font-bold flex items-center justify-center gap-1.5 disabled:opacity-40">
                 <Send size={16} /> Enviar no WhatsApp
               </button>
             </div>

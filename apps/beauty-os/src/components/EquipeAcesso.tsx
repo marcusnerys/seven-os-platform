@@ -127,7 +127,7 @@ export function EntrarComCodigo({ codigoInicial = '', aoEntrar }: { codigoInicia
       <button
         onClick={aceitar}
         disabled={!previa || ocupado}
-        className="h-12 rounded-2xl bg-ios-gold text-[#111214] text-[15px] font-bold disabled:opacity-40"
+        className="min-h-12 py-1.5 rounded-2xl bg-ios-gold text-[#111214] text-[15px] font-bold disabled:opacity-40"
       >
         {ocupado ? 'Entrando...' : 'Entrar na equipe'}
       </button>
@@ -246,7 +246,7 @@ export function EquipeAcesso() {
             </div>
             {ehDono && m.papel === 'membro' && (
               <>
-                <button onClick={() => setEditando({ ...m })} className="px-3 h-9 rounded-xl border border-ios-border text-[13px] text-ios-text-primary">Áreas</button>
+                <button onClick={() => setEditando({ ...m })} className="px-3 min-h-9 py-1.5 rounded-xl border border-ios-border text-[13px] text-ios-text-primary">Áreas</button>
                 <button onClick={() => remover(m)} aria-label="Remover da equipe" className="w-9 h-9 rounded-xl border border-red-400/30 text-red-400 flex items-center justify-center"><Trash2 size={15} /></button>
               </>
             )}
@@ -268,7 +268,7 @@ export function EquipeAcesso() {
               <button onClick={() => chamar('beautyos_cancelar_convite', { p_codigo: c.codigo }, 'Convite cancelado.')} aria-label="Cancelar convite" className="w-9 h-9 rounded-xl border border-red-400/30 text-red-400 flex items-center justify-center"><Trash2 size={15} /></button>
             </div>
           ))}
-          <button onClick={() => setNovo({ nome: '', areas: [] })} className="h-12 rounded-2xl bg-ios-gold text-[#111214] text-[15px] font-bold flex items-center justify-center gap-2">
+          <button onClick={() => setNovo({ nome: '', areas: [] })} className="min-h-12 py-1.5 rounded-2xl bg-ios-gold text-[#111214] text-[15px] font-bold flex items-center justify-center gap-2">
             <UserPlus size={18} /> Convidar pessoa
           </button>
         </section>
@@ -276,11 +276,11 @@ export function EquipeAcesso() {
 
       <section className="flex flex-col gap-2">
         {ehDono ? (
-          <button onClick={() => setEntrando(true)} className="h-11 rounded-2xl border border-ios-border text-ios-text-secondary text-[13px] flex items-center justify-center gap-2">
+          <button onClick={() => setEntrando(true)} className="min-h-11 py-1.5 rounded-2xl border border-ios-border text-ios-text-secondary text-[13px] flex items-center justify-center gap-2">
             <KeyRound size={15} /> Recebi um código de outra equipe
           </button>
         ) : (
-          <button onClick={sair} disabled={ocupado} className="h-12 rounded-2xl border border-red-400/30 text-red-400 text-[14px] font-semibold flex items-center justify-center gap-2">
+          <button onClick={sair} disabled={ocupado} className="min-h-12 py-1.5 rounded-2xl border border-red-400/30 text-red-400 text-[14px] font-semibold flex items-center justify-center gap-2">
             <LogOut size={16} /> Sair da equipe
           </button>
         )}
@@ -297,7 +297,7 @@ export function EquipeAcesso() {
             <p className="text-[13px] text-ios-text-secondary">O que essa pessoa pode ver e fazer:</p>
             <EscolherAreas areas={novo.areas} aoMudar={a => setNovo({ ...novo, areas: a })} />
             <p className="text-[12px] text-ios-text-secondary">Configurações, PIX, mensagens automáticas e a equipe ficam só com você.</p>
-            <button onClick={criarConvite} disabled={ocupado || novo.areas.length === 0} className="h-12 rounded-2xl bg-ios-gold text-[#111214] text-[15px] font-bold disabled:opacity-40">
+            <button onClick={criarConvite} disabled={ocupado || novo.areas.length === 0} className="min-h-12 py-1.5 rounded-2xl bg-ios-gold text-[#111214] text-[15px] font-bold disabled:opacity-40">
               {ocupado ? 'Criando...' : 'Criar convite'}
             </button>
           </div>
@@ -313,10 +313,10 @@ export function EquipeAcesso() {
               <button onClick={async () => {
                 try { await navigator.clipboard.writeText(linkDoConvite(criado)); avisar('Link copiado.', 'success'); }
                 catch { avisar('Não consegui copiar. Passe o código.', 'error'); }
-              }} className="flex-1 h-12 rounded-2xl border border-ios-border text-ios-text-primary text-[14px] font-semibold flex items-center justify-center gap-1.5">
+              }} className="flex-1 min-h-12 py-1.5 rounded-2xl border border-ios-border text-ios-text-primary text-[14px] font-semibold flex items-center justify-center gap-1.5">
                 <Copy size={16} /> Copiar link
               </button>
-              <button onClick={() => compartilhar(textoDoConvite(settings.studioName, criado), avisar)} className="flex-1 h-12 rounded-2xl bg-ios-gold text-[#111214] text-[14px] font-bold flex items-center justify-center gap-1.5">
+              <button onClick={() => compartilhar(textoDoConvite(settings.studioName, criado), avisar)} className="flex-1 min-h-12 py-1.5 rounded-2xl bg-ios-gold text-[#111214] text-[14px] font-bold flex items-center justify-center gap-1.5">
                 <Share2 size={16} /> Enviar
               </button>
             </div>
@@ -328,7 +328,7 @@ export function EquipeAcesso() {
         <Modal isOpen onClose={() => setEditando(null)} title={`Acesso de ${editando.nome || editando.email || 'pessoa'}`}>
           <div className="flex flex-col gap-4">
             <EscolherAreas areas={editando.areas} aoMudar={a => setEditando({ ...editando, areas: a })} />
-            <button onClick={salvarAreas} disabled={ocupado} className="h-12 rounded-2xl bg-ios-gold text-[#111214] text-[15px] font-bold disabled:opacity-40">Salvar</button>
+            <button onClick={salvarAreas} disabled={ocupado} className="min-h-12 py-1.5 rounded-2xl bg-ios-gold text-[#111214] text-[15px] font-bold disabled:opacity-40">Salvar</button>
           </div>
         </Modal>
       )}

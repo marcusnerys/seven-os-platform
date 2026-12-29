@@ -116,7 +116,7 @@ export function PainelImportacao() {
                 <button
                   type="button"
                   onClick={revisar}
-                  className="flex-1 h-11 rounded-2xl bg-ios-gold text-[#111214] text-[14px] font-bold"
+                  className="flex-1 min-h-11 py-1.5 rounded-2xl bg-ios-gold text-[#111214] text-[14px] font-bold"
                 >
                   Revisar {lancamentosProntos} lançamento{lancamentosProntos === 1 ? '' : 's'}
                 </button>
@@ -125,7 +125,7 @@ export function PainelImportacao() {
                 <button
                   type="button"
                   onClick={() => descartar(itens.map(i => i.id))}
-                  className="flex-1 h-11 rounded-2xl border border-ios-border text-ios-text-primary text-[14px] font-semibold"
+                  className="flex-1 min-h-11 py-1.5 rounded-2xl border border-ios-border text-ios-text-primary text-[14px] font-semibold"
                 >
                   Fechar
                 </button>
@@ -144,7 +144,7 @@ export function PainelImportacao() {
         onClick={() => (!andamento.length && prontos.length && !comErro ? revisar() : setPainel(aberto ? 'minimizado' : 'aberto'))}
         aria-expanded={aberto}
         className={cn(
-          'pointer-events-auto relative overflow-hidden max-w-full flex items-center gap-2 h-10 pl-3 pr-3.5 rounded-full shadow-[0_8px_24px_rgba(0,0,0,0.35)] border text-[13px] font-semibold',
+          'pointer-events-auto relative overflow-hidden max-w-full flex items-center gap-2 min-h-10 py-1.5 pl-3 pr-3.5 rounded-full shadow-[0_8px_24px_rgba(0,0,0,0.35)] border text-[13px] font-semibold',
           andamento.length
             ? 'bg-ios-surface border-ios-border text-ios-text-primary'
             : prontos.length

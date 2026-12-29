@@ -87,11 +87,11 @@ export function FixosParcelados() {
         </ul>
       )}
 
-      <div className="flex gap-2">
-        <button onClick={() => setNovo('fixo')} className="flex-1 h-11 rounded-2xl border border-ios-border text-ios-text-primary text-[13px] font-semibold flex items-center justify-center gap-1.5">
+      <div className="flex flex-wrap gap-2">
+        <button onClick={() => setNovo('fixo')} className="flex-1 min-h-11 py-1.5 rounded-2xl border border-ios-border text-ios-text-primary text-[13px] font-semibold flex items-center justify-center gap-1.5">
           <Plus size={15} /> Gasto fixo
         </button>
-        <button onClick={() => setNovo('parcelado')} className="flex-1 h-11 rounded-2xl border border-ios-border text-ios-text-primary text-[13px] font-semibold flex items-center justify-center gap-1.5">
+        <button onClick={() => setNovo('parcelado')} className="flex-1 min-h-11 py-1.5 rounded-2xl border border-ios-border text-ios-text-primary text-[13px] font-semibold flex items-center justify-center gap-1.5">
           <Plus size={15} /> Compra parcelada
         </button>
       </div>
@@ -181,7 +181,7 @@ function FormularioRecorrente({ tipo, aoFechar }: { tipo: 'fixo' | 'parcelado'; 
             {CATEGORIAS.map(c => <option key={c} value={c}>{c}</option>)}
           </select>
         </label>
-        <button type="submit" disabled={!valido || salvando} className="h-12 rounded-2xl bg-ios-gold text-[#111214] text-[15px] font-bold disabled:opacity-40">
+        <button type="submit" disabled={!valido || salvando} className="min-h-12 py-1.5 rounded-2xl bg-ios-gold text-[#111214] text-[15px] font-bold disabled:opacity-40">
           {salvando ? 'Salvando...' : tipo === 'fixo' ? 'Salvar gasto fixo' : `Lançar ${Number.isInteger(parcelasN) && parcelasN >= 2 ? parcelasN : ''} parcelas`}
         </button>
       </form>

@@ -468,14 +468,14 @@ export function VoiceAssistant() {
                         <button
                           type="button"
                           onClick={cancelarExclusao}
-                          className="flex-1 h-12 rounded-xl border border-ios-border text-ios-text-primary text-[15px] font-semibold"
+                          className="flex-1 min-h-12 py-1.5 rounded-xl border border-ios-border text-ios-text-primary text-[15px] font-semibold"
                         >
                           Cancelar
                         </button>
                         <button
                           type="button"
                           onClick={confirmarExclusao}
-                          className="flex-1 h-12 rounded-xl bg-red-600 text-white text-[15px] font-bold flex items-center justify-center gap-2"
+                          className="flex-1 min-h-12 py-1.5 rounded-xl bg-red-600 text-white text-[15px] font-bold flex items-center justify-center gap-2"
                         >
                           <Trash2 size={17} /> Excluir
                         </button>
@@ -499,7 +499,7 @@ export function VoiceAssistant() {
                   <button
                     type="submit"
                     disabled={!digitado.trim() || isProcessing}
-                    className="h-12 px-4 rounded-2xl bg-ios-gold text-[#111214] font-bold text-[14px] disabled:opacity-35 transition-opacity"
+                    className="min-h-12 py-1.5 px-4 rounded-2xl bg-ios-gold text-[#111214] font-bold text-[14px] disabled:opacity-35 transition-opacity"
                   >
                     Enviar
                   </button>

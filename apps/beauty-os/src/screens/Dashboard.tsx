@@ -317,7 +317,7 @@ export default function Dashboard() {
         </div>
         <div className="flex flex-col flex-1 min-w-0 h-full">
           <span className="text-[10px] font-bold text-ios-gold uppercase tracking-[1.2px] opacity-70 mb-2">Palavra de Fé</span>
-          <div className="flex-1 overflow-y-auto pr-2 custom-scrollbar max-h-[80px]">
+          <div className="flex-1 pr-2">
             <p className="text-[15px] text-ios-text-primary leading-[1.6] font-medium tracking-tight">
               "{verse.text}"
             </p>
@@ -333,9 +333,9 @@ export default function Dashboard() {
            animate={{ opacity: 1, scale: 1 }}
         >
           <GlassCard className="p-4 bg-gradient-to-br from-pink-500/10 to-ios-gold/10 border-ios-gold/20 flex flex-col gap-3">
-             <div className="flex items-center justify-between">
+             <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
-                   <div className="w-10 h-10 rounded-full bg-ios-gold/20 flex items-center justify-center text-ios-gold">
+                   <div className="w-10 h-10 shrink-0 rounded-full bg-ios-gold/20 flex items-center justify-center text-ios-gold">
                       <Gift size={20} />
                    </div>
                    <div className="flex flex-col">
@@ -345,7 +345,7 @@ export default function Dashboard() {
                 </div>
                 <Button 
                    onClick={() => handleSendBirthday(birthdaysToday[0])}
-                   className="h-9 px-4 text-[11px] font-bold bg-ios-gold text-ios-bg border-none shadow-none"
+                   className="grow min-h-9 py-1.5 px-4 text-[11px] font-bold bg-ios-gold text-ios-bg border-none shadow-none"
                 >
                    <MessageCircle size={14} />
                    Parabenizar
@@ -367,9 +367,9 @@ export default function Dashboard() {
            animate={{ opacity: 1, scale: 1 }}
         >
           <GlassCard className="p-4 bg-ios-cyan/5 border-ios-cyan/20 flex flex-col gap-3">
-             <div className="flex items-center justify-between">
+             <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
-                   <div className="w-10 h-10 rounded-full bg-ios-cyan/10 flex items-center justify-center text-ios-cyan">
+                   <div className="w-10 h-10 shrink-0 rounded-full bg-ios-cyan/10 flex items-center justify-center text-ios-cyan">
                       <Bell size={20} />
                    </div>
                    <div className="flex flex-col">
@@ -379,7 +379,7 @@ export default function Dashboard() {
                 </div>
                 <Button 
                    onClick={handleBulkReminders}
-                   className="h-9 px-4 text-[11px] font-bold bg-ios-cyan text-ios-bg border-none shadow-none"
+                   className="grow min-h-9 py-1.5 px-4 text-[11px] font-bold bg-ios-cyan text-ios-bg border-none shadow-none"
                 >
                    <MessageCircle size={14} />
                    {tomorrowAppointments.length > 1

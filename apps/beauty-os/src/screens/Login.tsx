@@ -111,14 +111,14 @@ export default function Login() {
   };
 
   return (
-    <div className="h-full w-full bg-ios-bg flex flex-col items-center justify-center p-6 sm:p-8 relative overflow-hidden">
+    <div className="h-full w-full bg-ios-bg flex flex-col items-center p-6 sm:p-8 relative overflow-x-hidden overflow-y-auto">
       {/* Background Glow */}
-      <div className="absolute top-[-20%] left-[-20%] w-[140%] h-[140%] bg-[radial-gradient(circle_at_center,rgba(230,192,139,0.08)_0%,transparent_70%)] pointer-events-none" />
+      <div className="fixed top-[-20%] left-[-20%] w-[140%] h-[140%] bg-[radial-gradient(circle_at_center,rgba(230,192,139,0.08)_0%,transparent_70%)] pointer-events-none" />
       
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
-        className="w-full max-w-[340px] flex flex-col items-center gap-10 z-10"
+        className="w-full max-w-[340px] my-auto shrink-0 flex flex-col items-center gap-10 z-10"
       >
         <div className="flex flex-col items-center gap-4">
           <Logo size="lg" />
@@ -145,7 +145,7 @@ export default function Login() {
 
                 <Button
                   onClick={() => setMode('email')}
-                  className="w-full h-14"
+                  className="w-full min-h-14 py-1.5"
                   disabled={loading}
                 >
                   <Mail size={20} />
@@ -228,7 +228,7 @@ export default function Login() {
                   )}
                   {success && <p className="text-[12px] text-ios-cyan px-1">{success}</p>}
 
-                  <Button type="submit" loading={loading} className="w-full h-14 mt-2">
+                  <Button type="submit" loading={loading} className="w-full min-h-14 py-1.5 mt-2">
                     {mode === 'email' ? 'Entrar' : mode === 'register' ? 'Registrar' : 'Enviar Link'}
                   </Button>
 

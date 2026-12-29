@@ -96,6 +96,9 @@ export default function BookingPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const step4EnteredAt = useRef<number>(0);
   const [isSuccess, setIsSuccess] = useState(false);
+  // Cada etapa abre do topo: a página rola inteira e guardava a posição da anterior.
+  const topo = useRef<HTMLDivElement>(null);
+  useEffect(() => { topo.current?.scrollIntoView(); }, [step, isSuccess]);
   const [occupiedSlots, setOccupiedSlots] = useState<Array<{ time: string; duration: number }>>([]);
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
 
@@ -263,7 +266,7 @@ export default function BookingPage() {
     const waUrl = `https://wa.me/?text=${encodeURIComponent(msg)}`;
 
     return (
-      <div className="flex flex-col items-center justify-center min-h-[100dvh] p-8 text-center" style={{ background: colors.pageBg }}>
+      <div ref={topo} className="flex flex-col items-center justify-center min-h-[100dvh] p-8 text-center" style={{ background: colors.pageBg }}>
         <motion.div initial={{ scale: 0, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 300 }}
           className="w-24 h-24 rounded-full flex items-center justify-center mb-6"
           style={{ background: `${colors.accent}20` }}
@@ -305,7 +308,7 @@ export default function BookingPage() {
 
           <button
             onClick={() => window.open(waUrl, '_blank')}
-            className="w-full h-14 rounded-2xl font-bold text-[15px] flex items-center justify-center gap-2"
+            className="w-full min-h-14 py-1.5 rounded-2xl font-bold text-[15px] flex items-center justify-center gap-2"
             style={{ background: '#25D366', color: '#fff' }}
           >
             <MessageCircle size={20} />
@@ -313,7 +316,7 @@ export default function BookingPage() {
           </button>
           <button
             onClick={() => window.location.reload()}
-            className="w-full h-12 rounded-2xl text-[14px] font-medium"
+            className="w-full min-h-12 py-1.5 rounded-2xl text-[14px] font-medium"
             style={{ color: colors.textSecondary, background: colors.surface }}
           >
             Fazer outro agendamento
@@ -325,10 +328,10 @@ export default function BookingPage() {
 
   // ── Page shell ──
   return (
-    <div className="max-w-xl mx-auto w-full min-h-[100dvh] flex flex-col overflow-hidden" style={{ background: colors.pageBg, color: colors.textPrimary }}>
+    <div ref={topo} className="max-w-xl mx-auto w-full min-h-[100dvh] flex flex-col overflow-x-clip" style={{ background: colors.pageBg, color: colors.textPrimary }}>
 
       {/* Header */}
-      <header className="px-5 py-4 flex items-center justify-between shrink-0 sticky top-0 z-30 backdrop-blur-xl border-b"
+      <header className="px-5 py-4 flex items-center justify-between gap-3 shrink-0 sticky top-0 z-30 backdrop-blur-xl border-b"
         style={{ background: `${colors.pageBg}CC`, borderColor: colors.border }}
       >
         <div className="flex items-center gap-3">
@@ -341,9 +344,9 @@ export default function BookingPage() {
           )}
           <div className="flex items-center gap-2.5">
             {studio.avatarUrl ? (
-              <img src={studio.avatarUrl} alt={studio.studioName} className="w-8 h-8 rounded-full object-cover" />
+              <img src={studio.avatarUrl} alt={studio.studioName} className="w-8 h-8 shrink-0 rounded-full object-cover" />
             ) : (
-              <div className="w-8 h-8 rounded-full flex items-center justify-center text-[13px] font-black" style={{ background: colors.accent, color: colors.accentText }}>
+              <div className="w-8 h-8 shrink-0 rounded-full flex items-center justify-center text-[13px] font-black" style={{ background: colors.accent, color: colors.accentText }}>
                 {studio.studioName.charAt(0)}
               </div>
             )}
@@ -359,7 +362,7 @@ export default function BookingPage() {
         </div>
 
         {/* Steps indicator */}
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1.5 shrink-0">
           {[1, 2, 3, 4].map(s => (
             <div key={s} className="h-1.5 rounded-full transition-all duration-300"
               style={{
@@ -371,7 +374,7 @@ export default function BookingPage() {
         </div>
       </header>
 
-      <main className="flex-1 overflow-y-auto px-5 pt-6 pb-32">
+      <main className="flex-1 px-5 pt-6 pb-10">
         <AnimatePresence mode="wait">
 
           {/* ── Step 1: Serviços ── */}
@@ -439,19 +442,19 @@ export default function BookingPage() {
                       initial={{ opacity: 0, y: 8 }}
                       animate={{ opacity: 1, y: 0 }}
                       onClick={() => { setSelectedService(service); setStep(2); }}
-                      className="w-full text-left p-4 rounded-2xl border flex items-center gap-4 active:scale-[0.98] transition-transform"
+                      className="w-full text-left p-4 rounded-2xl border flex flex-wrap items-center gap-4 active:scale-[0.98] transition-transform"
                       style={{ background: colors.surface, borderColor: colors.border }}
                     >
                       <div className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0" style={{ background: `${colors.accent}18` }}>
                         <Icon size={22} style={{ color: colors.accent }} />
                       </div>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-[15px] font-bold truncate" style={{ color: colors.textPrimary }}>{service.name}</p>
+                      <div className="flex-1 basis-[min-content]">
+                        <p className="text-[15px] font-bold break-words" style={{ color: colors.textPrimary }}>{service.name}</p>
                         <p className="text-[12px] flex items-center gap-2 mt-0.5" style={{ color: colors.textSecondary }}>
                           <Clock size={11} /> {service.duration} min
                         </p>
                       </div>
-                      <div className="text-right shrink-0">
+                      <div className="ml-auto text-right shrink-0">
                         <p className="text-[15px] font-black" style={{ color: colors.accent }}>R$ {service.price}</p>
                         <p className="text-[10px]" style={{ color: colors.textSecondary }}>a partir de</p>
                       </div>
@@ -467,7 +470,7 @@ export default function BookingPage() {
             <motion.div key="s2" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} className="flex flex-col gap-5">
               {/* Selected service reminder */}
               <div className="p-3 rounded-xl flex items-center gap-3" style={{ background: `${colors.accent}15` }}>
-                <div className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ background: colors.accent }}>
+                <div className="w-8 h-8 shrink-0 rounded-lg flex items-center justify-center" style={{ background: colors.accent }}>
                   <Sparkles size={16} color="#000" />
                 </div>
                 <div>
@@ -519,7 +522,7 @@ export default function BookingPage() {
             <motion.div key="s3" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} className="flex flex-col gap-5">
               {/* Reminder */}
               <div className="p-3 rounded-xl flex items-center gap-3" style={{ background: `${colors.accent}15` }}>
-                <div className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ background: colors.accent }}>
+                <div className="w-8 h-8 shrink-0 rounded-lg flex items-center justify-center" style={{ background: colors.accent }}>
                   <Calendar size={16} color="#000" />
                 </div>
                 <div>
@@ -553,7 +556,7 @@ export default function BookingPage() {
                       key={slot}
                       disabled={occupied}
                       onClick={() => setSelectedTime(slot)}
-                      className="h-14 rounded-2xl border font-bold text-[15px] tracking-tight transition-all active:scale-95"
+                      className="min-h-14 py-1.5 rounded-2xl border font-bold text-[15px] tracking-tight transition-all active:scale-95"
                       style={{
                         background: occupied ? colors.border : selected ? colors.accent : colors.surface,
                         borderColor: occupied ? 'transparent' : selected ? colors.accent : colors.border,
@@ -673,14 +676,14 @@ export default function BookingPage() {
       >
         <div className="max-w-xl mx-auto px-5 py-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
           {step === 2 && selectedDate && (
-            <button onClick={() => setStep(3)} className="w-full h-14 rounded-2xl font-bold text-[16px] active:scale-[0.98] transition-transform"
+            <button onClick={() => setStep(3)} className="w-full min-h-14 py-1.5 rounded-2xl font-bold text-[16px] active:scale-[0.98] transition-transform"
               style={{ background: colors.accent, color: colors.accentText, boxShadow: `0 10px 30px ${colors.accent}40` }}
             >
               Escolher Horário
             </button>
           )}
           {step === 3 && selectedTime && (
-            <button onClick={() => { setStep(4); step4EnteredAt.current = Date.now(); }} className="w-full h-14 rounded-2xl font-bold text-[16px] active:scale-[0.98] transition-transform"
+            <button onClick={() => { setStep(4); step4EnteredAt.current = Date.now(); }} className="w-full min-h-14 py-1.5 rounded-2xl font-bold text-[16px] active:scale-[0.98] transition-transform"
               style={{ background: colors.accent, color: colors.accentText, boxShadow: `0 10px 30px ${colors.accent}40` }}
             >
               Preencher Dados
@@ -690,7 +693,7 @@ export default function BookingPage() {
             <button
               onClick={handleBooking}
               disabled={!clientInfo.name.trim() || isSubmitting}
-              className="w-full h-14 rounded-2xl font-bold text-[16px] flex items-center justify-center gap-2 active:scale-[0.98] transition-transform"
+              className="w-full min-h-14 py-1.5 rounded-2xl font-bold text-[16px] flex items-center justify-center gap-2 active:scale-[0.98] transition-transform"
               style={{
                 background: !clientInfo.name.trim() ? colors.border : colors.accent,
                 color: !clientInfo.name.trim() ? colors.textSecondary : colors.accentText,

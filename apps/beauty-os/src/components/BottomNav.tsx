@@ -34,15 +34,15 @@ export default function BottomNav({ activeTab, onTabChange }: BottomNavProps) {
   ].filter(tab => podeAbrirAba({ papel, areas }, tab.id));
 
   return (
-    <div className="w-full relative">
-      <div className="bg-ios-surface/95 backdrop-blur-[24px] border border-ios-border rounded-[28px] h-[82px] px-2 shadow-[0_20px_40px_rgba(0,0,0,0.25)] flex items-center justify-around relative">
+    <div className="w-full relative @container">
+      <div className="bg-ios-surface/95 backdrop-blur-[24px] border border-ios-border rounded-[28px] h-[82px] px-1 shadow-[0_20px_40px_rgba(0,0,0,0.25)] flex items-center justify-around relative">
         {tabs.map((tab) => {
           const Icon = tab.icon;
           const isActive = activeTab === tab.id;
 
           if (tab.isAction) {
             return (
-              <div key={tab.id} className="relative w-16 mb-4 flex flex-col items-center justify-center">
+              <div key={tab.id} className="relative w-14 shrink-0 mb-4 flex flex-col items-center justify-center">
                 <button
                   onClick={() => setIsVoiceActive(true)}
                   className="w-14 h-14 rounded-full flex items-center justify-center shadow-[0_8px_20px_var(--color-ios-gold-30,rgba(212,175,55,0.3))] active:scale-90 transition-all border border-white/20 z-20"
@@ -59,7 +59,7 @@ export default function BottomNav({ activeTab, onTabChange }: BottomNavProps) {
               key={tab.id}
               onClick={() => onTabChange(tab.id)}
               className={cn(
-                "flex flex-col items-center justify-center gap-1 transition-all duration-300 w-14",
+                "flex flex-col items-center justify-center gap-1 transition-all duration-300 grow min-w-[min(44px,13%)]",
                 isActive ? "text-ios-gold" : "text-ios-text-secondary"
               )}
             >
@@ -71,7 +71,7 @@ export default function BottomNav({ activeTab, onTabChange }: BottomNavProps) {
                   className={cn("transition-transform", isActive && "scale-110")}
                 />
               </div>
-              <span className="text-[10px] font-medium tracking-tight whitespace-nowrap">{tab.label}</span>
+              <span className="text-[10px] font-medium tracking-tight max-w-full truncate @max-[250px]:sr-only">{tab.label}</span>
             </button>
           );
         })}

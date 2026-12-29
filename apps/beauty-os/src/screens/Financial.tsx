@@ -221,12 +221,12 @@ export default function Financial() {
     <div className="flex flex-col p-6 pb-12 overflow-y-auto h-full hide-scrollbar bg-ios-bg relative">
       {/* Header */}
       <div className="mt-8 mb-6 shrink-0">
-        <h1 className="text-[34px] font-bold tracking-tightest text-ios-text-primary">Financeiro</h1>
+        <h1 className="text-[34px] font-bold tracking-tightest text-ios-text-primary wrap-normal">Financeiro</h1>
       </div>
 
       {/* Segmented Control */}
       <div className="mb-8 shrink-0">
-        <div className="flex p-[4px] rounded-[16px] bg-ios-surface border border-ios-border h-[44px]">
+        <div className="flex flex-wrap p-[4px] rounded-[16px] bg-ios-surface border border-ios-border min-h-[44px]">
           {[
             { id: 'resumo', label: 'Resumo' },
             { id: 'receitas', label: 'Receitas' },
@@ -236,7 +236,7 @@ export default function Financial() {
               key={tab.id}
               onClick={() => setActiveSegment(tab.id as any)}
               className={cn(
-                "flex-1 text-[15px] font-semibold rounded-[12px] transition-all relative flex items-center justify-center",
+                "flex-1 min-w-fit px-1 text-[15px] font-semibold rounded-[12px] transition-all relative flex items-center justify-center",
                 activeSegment === tab.id ? "text-ios-gold bg-[#1E1F24]" : "text-[#8E8E93]"
               )}
             >
@@ -539,11 +539,11 @@ export default function Financial() {
             </div>
 
             <div className="p-5 border-t border-white/8 flex gap-3">
-              <Button variant="ghost" className="flex-1 h-12" onClick={fecharRevisao}>
+              <Button variant="ghost" className="flex-1 min-h-12 py-1.5" onClick={fecharRevisao}>
                 Cancelar
               </Button>
               <Button
-                className="flex-1 h-12 bg-violet-500 hover:bg-violet-400 border-none"
+                className="flex-1 min-h-12 py-1.5 bg-violet-500 hover:bg-violet-400 border-none"
                 loading={isImporting}
                 disabled={!parsedTxs.some(t => t.selected)}
                 onClick={handleConfirmImport}

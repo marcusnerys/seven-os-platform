@@ -204,16 +204,16 @@ export default function Clients() {
   });
 
   return (
-    <div className="flex flex-col h-full overflow-hidden">
+    <div className="flex flex-col h-full overflow-x-hidden overflow-y-auto hide-scrollbar">
       <div className="p-6 pb-2 shrink-0">
-        <div className="flex items-center justify-between mb-2 mt-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-2 mt-4">
           <Logo size="sm" />
           <h1 className="text-[18px] font-bold tracking-tightest uppercase text-ios-text-secondary opacity-40">{vertical.clientNounPlural}</h1>
         </div>
 
         {/* Busca e importação da agenda do celular lado a lado. */}
-        <div className="flex gap-2 mb-4 shrink-0">
-          <div className="relative flex-1 min-w-0">
+        <div className="flex flex-wrap gap-2 mb-4 shrink-0">
+          <div className="relative flex-1 min-w-[160px]">
             <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-ios-text-secondary opacity-40 z-10" size={16} />
             <Input
               placeholder={`Buscar ${vertical.clientNounPlural.toLowerCase()}...`}
@@ -226,7 +226,7 @@ export default function Clients() {
             type="button"
             onClick={() => setIsImportarOpen(true)}
             aria-label="Importar contatos do celular"
-            className="h-11 px-3 rounded-xl bg-white/5 border border-white/10 text-ios-gold flex items-center gap-1.5 text-[12px] font-semibold shrink-0"
+            className="min-h-11 py-1.5 px-3 rounded-xl bg-white/5 border border-white/10 text-ios-gold flex items-center gap-1.5 text-[12px] font-semibold shrink-0"
           >
             <Contact size={16} /> Importar
           </button>}
@@ -282,7 +282,7 @@ export default function Clients() {
       </div>
 
       {/* Client List */}
-      <div className="flex-1 overflow-y-auto px-6 pb-12 hide-scrollbar">
+      <div className="flex-1 min-h-[240px] overflow-y-auto px-6 pb-12 hide-scrollbar">
         <div className="flex flex-col gap-1">
           {filteredClients.map((client) => (
             <div 
@@ -349,7 +349,7 @@ export default function Clients() {
                   {podeEditar && <button
                     type="button"
                     onClick={() => setIsImportarOpen(true)}
-                    className="mt-2 h-11 px-5 rounded-2xl bg-ios-gold text-[#111214] text-[13px] font-bold flex items-center gap-2"
+                    className="mt-2 min-h-11 py-1.5 px-5 rounded-2xl bg-ios-gold text-[#111214] text-[13px] font-bold flex items-center gap-2"
                   >
                     <Contact size={16} /> Trazer da agenda do celular
                   </button>}
@@ -397,8 +397,8 @@ export default function Clients() {
             title={`Perfil ${fem ? 'da' : 'do'} ${vertical.clientNoun}`}
             footer={
               <div className="flex flex-col gap-3">
-                <div className="flex gap-4">
-                  <Button variant="secondary" className="flex-1 h-14" onClick={() => {
+                <div className="flex flex-wrap gap-3">
+                  <Button variant="secondary" className="flex-1 flex-col gap-1 px-2 text-[13px] min-h-14 py-1.5" onClick={() => {
                     // Montava wa.me/55 + dígitos por conta própria: número já
                     // com 55 virava 5555..., e cadastro sem telefone abria o
                     // WhatsApp sem destinatário.
@@ -411,7 +411,7 @@ export default function Clients() {
                   </Button>
                   {podeEditar && <Button
                     variant={favoritoAtual ? 'primary' : 'secondary'}
-                    className="flex-1 h-14"
+                    className="flex-1 flex-col gap-1 px-2 text-[13px] min-h-14 py-1.5"
                     onClick={() => toggleFavorite(selectedClient.id).catch(() => {
                       setToast({ message: 'Não foi possível favoritar. Verifique a conexão.', type: 'error' });
                     })}
@@ -421,7 +421,7 @@ export default function Clients() {
                   </Button>}
                   {/* Na mesma linha: uma linha a mais de botões cobria o fim do
                       perfil. O perfil fecha para a cobrança não abrir por baixo dele. */}
-                  {podeCobrar && <Button variant="secondary" className="flex-1 h-14" onClick={() => {
+                  {podeCobrar && <Button variant="secondary" className="flex-1 flex-col gap-1 px-2 text-[13px] min-h-14 py-1.5" onClick={() => {
                     setCobrando({ name: selectedClient.name, phone: selectedClient.phone });
                     setSelectedClient(null);
                   }}>
@@ -429,8 +429,8 @@ export default function Clients() {
                     Cobrar
                   </Button>}
                 </div>
-                {(podeEditar || podeExcluir) && <div className="flex gap-4">
-                  {podeEditar && <Button variant="secondary" className="flex-1 h-14" onClick={() => {
+                {(podeEditar || podeExcluir) && <div className="flex flex-wrap gap-3">
+                  {podeEditar && <Button variant="secondary" className="flex-1 min-h-14 py-1.5" onClick={() => {
                     setNewClient({
                       name: selectedClient.name,
                       phone: selectedClient.phone,
@@ -446,7 +446,7 @@ export default function Clients() {
                   </Button>}
                   {podeExcluir && <Button
                     variant="secondary" 
-                    className="flex-1 text-red-100 hover:text-red-400 border border-red-900/20 h-14"
+                    className="flex-1 text-red-100 hover:text-red-400 border border-red-900/20 min-h-14 py-1.5"
                     onClick={async () => {
                       if (!confirm(`Excluir ${selectedClient.name}?`)) return;
                       // Sem await a falha sumia: o perfil fechava e a pessoa
@@ -526,7 +526,7 @@ export default function Clients() {
                 <div className="grid grid-cols-2 gap-3">
                    <Button 
                      variant="secondary" 
-                     className="h-12 bg-ios-gold/10 border-ios-gold/20 text-ios-gold"
+                     className="px-2 min-h-12 py-1.5 bg-ios-gold/10 border-ios-gold/20 text-ios-gold"
                      onClick={() => triggerAutomation('welcome', selectedClient)}
                    >
                       <StarIcon size={18} className="mr-1" />
@@ -534,7 +534,7 @@ export default function Clients() {
                    </Button>
                    <Button 
                      variant="secondary" 
-                     className="h-12 bg-ios-cyan/5 border-ios-cyan/10 text-ios-cyan"
+                     className="px-2 min-h-12 py-1.5 bg-ios-cyan/5 border-ios-cyan/10 text-ios-cyan"
                      onClick={() => openWhatsApp(selectedClient.phone, resolveMessage("Olá, {{nome}}! ✨", { nome: selectedClient.name }))}
                    >
                       <MessageCircle size={18} />
@@ -575,7 +575,7 @@ export default function Clients() {
               {selectedClient.birthDate && (
                 <Button
                   variant="secondary"
-                  className="w-full h-12 bg-ios-gold/5 border-ios-gold/20 text-ios-gold gap-2"
+                  className="w-full min-h-12 py-1.5 bg-ios-gold/5 border-ios-gold/20 text-ios-gold gap-2"
                   onClick={() => syncBirthdayToCalendar(selectedClient)}
                 >
                   <CalendarCheck size={18} />
@@ -697,7 +697,7 @@ export default function Clients() {
               </div>
 
               <div className="flex flex-col gap-3">
-                 <Button className="h-14 bg-[#25D366] hover:bg-[#25D366]/90 border-none text-white font-bold" onClick={() => {
+                 <Button className="min-h-14 py-1.5 bg-[#25D366] hover:bg-[#25D366]/90 border-none text-white font-bold" onClick={() => {
                    openWhatsApp(whatsappPrompt.phone, whatsappPrompt.message);
                    setWhatsappPrompt(null);
                  }}>
@@ -705,13 +705,13 @@ export default function Clients() {
                     Abrir no WhatsApp
                  </Button>
                  <div className="grid grid-cols-2 gap-3">
-                    <Button variant="secondary" className="h-12 border-white/5 bg-white/5" onClick={() => {
+                    <Button variant="secondary" className="min-h-12 py-1.5 border-white/5 bg-white/5" onClick={() => {
                         navigator.clipboard.writeText(whatsappPrompt.message);
                         setToast({ message: "Mensagem copiada!", type: 'success' });
                     }}>
                        Copiar Texto
                     </Button>
-                    <Button variant="secondary" className="h-12 border-none" onClick={() => setWhatsappPrompt(null)}>
+                    <Button variant="secondary" className="min-h-12 py-1.5 border-none" onClick={() => setWhatsappPrompt(null)}>
                        Cancelar
                     </Button>
                  </div>

@@ -26,7 +26,7 @@ export function SeletorPeriodo({ tipo, referencia, aoMudar }: {
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex p-1 rounded-[14px] bg-ios-surface border border-ios-border" role="tablist" aria-label="Período">
+      <div className="flex flex-wrap p-1 rounded-[14px] bg-ios-surface border border-ios-border" role="tablist" aria-label="Período">
         {TIPOS.map(t => (
           <button
             key={t.id}
@@ -34,7 +34,7 @@ export function SeletorPeriodo({ tipo, referencia, aoMudar }: {
             aria-selected={tipo === t.id}
             onClick={() => aoMudar(t.id, referencia)}
             className={cn(
-              'flex-1 h-9 rounded-[10px] text-[14px] font-semibold transition-colors',
+              'flex-1 min-w-fit px-1 min-h-9 py-1.5 rounded-[10px] text-[14px] font-semibold transition-colors',
               tipo === t.id ? 'bg-ios-gold text-[#111214]' : 'text-ios-text-secondary'
             )}
           >
