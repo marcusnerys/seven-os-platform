@@ -157,3 +157,27 @@ export function dizimo(lista: Array<{ date: string; amount: number; type: 'reven
   const devolvido = Math.round(doPeriodo.filter(ehDizimo).reduce((n, t) => n + t.amount, 0) * 100) / 100;
   return { receitas, devido, devolvido, falta: Math.max(0, Math.round((devido - devolvido) * 100) / 100) };
 }
+
+type Comparavel = { date: string; amount: number; type: 'revenue' | 'expense'; description: string };
+const chaveDoLancamento = (t: Comparavel) => `${t.type}|${t.date}|${t.amount.toFixed(2)}|${t.description.trim().toLowerCase()}`;
+
+/**
+ * Marca o que já está no Financeiro ou em outro arquivo da mesma revisão, por
+ * quantidade: duas passagens de R$ 5,40 no mesmo dia são dois gastos de
+ * verdade, e a segunda chegava desmarcada como repetida.
+ */
+export function marcarRepetidas<T extends Comparavel>(noFinanceiro: Comparavel[], arquivos: T[][]): (T & { jaLancada: boolean })[] {
+  const contar = (lista: Comparavel[]) => lista.reduce((m, t) => m.set(chaveDoLancamento(t), (m.get(chaveDoLancamento(t)) ?? 0) + 1), new Map<string, number>());
+  const conhecidas = contar(noFinanceiro);
+  return arquivos.flatMap(arquivo => {
+    const vistas = new Map<string, number>();
+    const marcadas = arquivo.map(t => {
+      const k = chaveDoLancamento(t);
+      const vez = (vistas.get(k) ?? 0) + 1;
+      vistas.set(k, vez);
+      return { ...t, jaLancada: vez <= (conhecidas.get(k) ?? 0) };
+    });
+    vistas.forEach((n, k) => conhecidas.set(k, Math.max(n, conhecidas.get(k) ?? 0)));
+    return marcadas;
+  });
+}

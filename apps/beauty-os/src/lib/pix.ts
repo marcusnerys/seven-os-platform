@@ -109,6 +109,8 @@ const VALOR_MAXIMO = 9_999_999_999.99;
 export function lerValorEmReais(texto: string): number | null {
   const t = (texto ?? '').replace(/R\$|\s/gi, '');
   if (!/^\d[\d.,]*$/.test(t)) return null;
+  // Vírgula sozinha é centavo: "10,999" é erro de digitação, não dez mil.
+  if (/,\d{3}/.test(t) && !t.includes('.')) return null;
   const decimal = t.match(/[.,](\d{1,2})$/);
   const parteInteira = decimal ? t.slice(0, -decimal[0].length) : t;
   // Separador de milhar só em grupos de três: "0,004" não é 4 reais.
@@ -117,3 +119,7 @@ export function lerValorEmReais(texto: string): number | null {
   const valor = Math.round(Number(`${inteiro}.${decimal ? decimal[1] : '0'}`) * 100) / 100;
   return Number.isFinite(valor) && valor >= 0.01 && valor <= VALOR_MAXIMO ? valor : null;
 }
+
+/** Preço digitado: igual a lerValorEmReais, mas aceita zero (serviço gratuito). */
+export const lerPreco = (texto: string): number | null =>
+  /^\s*(R\$)?\s*0+([.,]0{1,2})?\s*$/i.test(texto) ? 0 : lerValorEmReais(texto);

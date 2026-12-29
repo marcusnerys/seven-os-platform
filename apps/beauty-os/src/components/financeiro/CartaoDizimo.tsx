@@ -88,7 +88,7 @@ export function CartaoDizimo({ periodo }: { periodo: Periodo }) {
             onClick={() => updateSettings({ dizimoAtivo: false }).catch(() => setToast({ message: 'Não consegui salvar.', type: 'error' }))}
             className="self-start text-[12px] text-ios-text-secondary underline underline-offset-2 py-1"
           >
-            Não devolvo dízimo — ocultar este cartão
+            Não devolvo dízimo, ocultar este cartão
           </button>
         </div>
       )}
@@ -119,7 +119,7 @@ export function CartaoDizimo({ periodo }: { periodo: Periodo }) {
               {registrando ? 'Registrando...' : `Registrar dízimo de ${reais(falta)}`}
             </button>
           ) : (
-            <p className="flex items-center gap-1.5 text-[14px] font-semibold text-emerald-500">
+            <p className="flex items-center gap-1.5 text-[14px] font-semibold text-entrou">
               <Check size={16} /> Dízimo deste período em dia
             </p>
           )}

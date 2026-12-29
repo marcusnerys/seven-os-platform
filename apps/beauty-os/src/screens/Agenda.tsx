@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { AnimatePresence } from 'motion/react';
-import { Avatar, Modal, Button, Input, Textarea, Cabecalho, BotaoIcone } from '../components/UI';
+import { Avatar, Modal, Button, Input, Textarea, Cabecalho, BotaoIcone, CampoValor } from '../components/UI';
 import { Dias } from '../components/agenda/Dias';
 import { GradeDoDia } from '../components/agenda/GradeDoDia';
 import { MensagemPronta, type Mensagem } from '../components/MensagemPronta';
@@ -525,7 +525,7 @@ export default function Agenda() {
                 <Button 
                   onClick={handleAddAppointment} 
                   loading={isSubmitting}
-                  disabled={!newAppt.clientId || !newAppt.service || !newAppt.time}
+                  disabled={!newAppt.clientId || !newAppt.service || !newAppt.time || Number.isNaN(newAppt.price)}
                 >
                   {editingAppointment ? "Atualizar" : "Salvar"}
                 </Button>
@@ -570,13 +570,7 @@ export default function Agenda() {
               <div className="grid grid-cols-2 gap-4">
                 <div className="flex flex-col gap-1">
                   <label className="text-[13px] font-medium text-ios-text-secondary px-1">Valor (R$)</label>
-                  <input 
-                    type="number"
-                    placeholder="0,00" 
-                    className="bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-ios-text-primary text-[16px] focus:outline-none" 
-                    value={newAppt.price || ''}
-                    onChange={e => setNewAppt({ ...newAppt, price: parseFloat(e.target.value) || 0 })}
-                  />
+                  <CampoValor aria-label="Valor em reais" valor={newAppt.price} aoMudar={price => setNewAppt({ ...newAppt, price })} />
                 </div>
                 <div className="flex flex-col gap-1">
                    <label className="text-[13px] font-medium text-ios-text-secondary px-1">Horário</label>

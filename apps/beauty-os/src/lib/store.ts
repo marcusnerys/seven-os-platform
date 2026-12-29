@@ -187,6 +187,8 @@ interface AppStore {
   clients: Client[];
   appointments: Appointment[];
   transactions: Transaction[];
+  /** Falso até a primeira leitura: lista vazia não quer dizer Financeiro vazio. */
+  transacoesLidas: boolean;
   services: Service[];
   notifications: Notification[];
   automationTemplates: AutomationTemplate[];
@@ -334,7 +336,7 @@ export const useStore = create<AppStore>()(
       const empresaDe = (user: User) => get().empresaId ?? user.id;
 
       const VAZIO = {
-        clients: [], appointments: [], transactions: [],
+        clients: [], appointments: [], transactions: [], transacoesLidas: false,
         services: [], notifications: [], automationTemplates: [], automationLogs: [],
         settings: { studioName: 'Meu Negócio', location: 'São Paulo, BR', currency: 'BRL', businessType: 'generic' as BusinessType },
       };
@@ -391,7 +393,7 @@ export const useStore = create<AppStore>()(
         const ler = {
           beautyos_clients: () => fetchAndSet('beautyos_clients', empresaId, (rows: Client[]) => setSeAtual({ clients: porNome(rows) }), fromSnakeCaseClient),
           beautyos_appointments: () => fetchAndSet('beautyos_appointments', empresaId, (rows: Appointment[]) => setSeAtual({ appointments: rows }), fromSnakeCaseAppointment, 'time'),
-          beautyos_transactions: () => fetchAndSet('beautyos_transactions', empresaId, (rows: Transaction[]) => setSeAtual({ transactions: rows }), fromSnakeCaseTransaction, 'date'),
+          beautyos_transactions: () => fetchAndSet('beautyos_transactions', empresaId, (rows: Transaction[]) => setSeAtual({ transactions: rows, transacoesLidas: true }), fromSnakeCaseTransaction, 'date'),
           beautyos_services: () => fetchAndSet('beautyos_services', empresaId, (rows: Service[]) => setSeAtual({ services: rows }), (r) => ({ id: r.id, name: r.name, price: Number(r.price) || 0, duration: r.duration } as Service)),
           beautyos_automation_templates: () => fetchAndSet('beautyos_automation_templates', empresaId, (rows: AutomationTemplate[]) => setSeAtual({ automationTemplates: rows }), fromSnakeCaseAutomation),
           beautyos_notifications: () => fetchAndSet('beautyos_notifications', empresaId, (rows: Notification[]) => setSeAtual({ notifications: rows }), fromSnakeCaseNotification, 'criado_em'),
@@ -572,6 +574,7 @@ export const useStore = create<AppStore>()(
         clients: [],
         appointments: [],
         transactions: [],
+        transacoesLidas: false,
         services: [],
         notifications: [],
         automationTemplates: [],
@@ -843,15 +846,21 @@ export const useStore = create<AppStore>()(
           const user = get().user;
           if (!user) return;
           try {
-            const { error } = await supabase.from('beautyos_transactions').insert({
-              empresa_id: empresaDe(user),
-              amount: transaction.amount,
+            // A lista muda aqui, sem esperar o realtime: nesse intervalo o botão
+            // do dízimo voltava ativo com o valor antigo e gravava em dobro.
+            // O id nasce no aparelho porque quem só tem a Agenda lança receita
+            // mas não pode ler de volta.
+            const nova: Transaction = {
+              id: novoUUID(),
+              amount: Math.round(transaction.amount * 100) / 100,
               type: transaction.type,
               category: transaction.category,
               date: transaction.date,
               description: transaction.description,
-            });
+            };
+            const { error } = await supabase.from('beautyos_transactions').insert({ ...nova, empresa_id: empresaDe(user) });
             if (error) throw error;
+            set(s => ({ transactions: s.transactions.some(x => x.id === nova.id) ? s.transactions : [...s.transactions, nova] }));
           } catch (error) {
             handleSupabaseError(error, OperationType.CREATE, 'beautyos_transactions');
           }

@@ -1,20 +1,21 @@
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Modal, Button, Toast, Input, Cabecalho } from '../components/UI';
+import { Modal, Button, Toast, Input, CampoValor, Cabecalho } from '../components/UI';
 import { EntradasPorDia } from '../components/financeiro/EntradasPorDia';
 import { Plus, Trash2, ArrowDownLeft, ArrowUpRight, X, FileUp, CheckSquare, Square } from 'lucide-react';
 import { cn, dataLocal, reais } from '../lib/utils';
 import { useStore } from '../lib/store';
-import { type ParsedTransaction } from '../lib/ocr';
 import { useImportacoes } from '../lib/importacoes';
 import { getVertical } from '../lib/vertical';
-import { periodo as calcularPeriodo, noPeriodo, serie, type TipoPeriodo } from '../lib/financeiro';
+import { periodo as calcularPeriodo, marcarRepetidas, noPeriodo, serie, type TipoPeriodo } from '../lib/financeiro';
 import { SeletorPeriodo } from '../components/financeiro/SeletorPeriodo';
 import { CartaoDizimo } from '../components/financeiro/CartaoDizimo';
 import { FixosParcelados } from '../components/financeiro/FixosParcelados';
 
+const lancamentoVazio = (type: 'revenue' | 'expense') => ({ amount: 0, type, category: '', date: dataLocal(), description: '' });
+
 export default function Financial() {
-  const { transactions, addTransaction, deleteTransaction, modalToOpen, modalData, setModalToOpen } = useStore();
+  const { transactions, transacoesLidas, addTransaction, deleteTransaction, modalToOpen, modalData, setModalToOpen } = useStore();
   // Período na tela: começa no mês atual.
   const [tipoPeriodo, setTipoPeriodo] = useState<TipoPeriodo>('mes');
   const [referencia, setReferencia] = useState(dataLocal());
@@ -30,52 +31,42 @@ export default function Financial() {
   const settings = useStore(state => state.settings);
   const vertical = getVertical(settings.businessType);
 
-  useEffect(() => {
-    if (modalToOpen === 'revenue' || modalToOpen === 'expense') {
-      if (modalData) {
-        setNewTx(prev => ({ ...prev, ...modalData, type: modalToOpen as any }));
-      } else {
-        setNewTx(prev => ({ ...prev, type: modalToOpen as any }));
-      }
-      setIsAddModalOpen(true);
-      setModalToOpen(null);
-    }
-  }, [modalToOpen, modalData, setModalToOpen]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [toast, setToast] = useState<{ message: string, type: 'success' | 'error' } | null>(null);
 
-  // New Transaction Form State
-  const [newTx, setNewTx] = useState({
-    amount: 0,
-    type: 'revenue' as 'revenue' | 'expense',
-    category: '',
-    date: dataLocal(),
-    description: ''
-  });
+  const [newTx, setNewTx] = useState(() => lancamentoVazio('revenue'));
+
+  // Sempre do zero: a data era a do dia em que a tela abriu, e o que foi
+  // digitado num lançamento cancelado voltava no seguinte.
+  const abrirFormulario = (tipo: 'revenue' | 'expense', dados?: Partial<ReturnType<typeof lancamentoVazio>> | null) => {
+    setNewTx({ ...lancamentoVazio(tipo), ...dados, type: tipo });
+    setIsAddModalOpen(true);
+    setIsFabOpen(false);
+  };
+
+  useEffect(() => {
+    if (modalToOpen !== 'revenue' && modalToOpen !== 'expense') return;
+    abrirFormulario(modalToOpen, modalData);
+    setModalToOpen(null);
+  }, [modalToOpen, modalData, setModalToOpen]);
 
   // A leitura roda em segundo plano (src/lib/importacoes.ts). Quando a
   // pessoa toca em "Revisar", os lançamentos de todos os arquivos prontos
   // chegam aqui numa lista só.
   useEffect(() => {
     if (!revisarImportacoes) return;
+    // Com internet lenta a lista ainda está vazia, e tudo parecia novo.
+    if (!transacoesLidas) {
+      setToast({ message: 'Conferindo com o que já está no Financeiro...', type: 'success' });
+      return;
+    }
     const { itens, setRevisar } = useImportacoes.getState();
     setRevisar(false);
     const prontos = itens.filter(i => i.status === 'pronto');
     if (!prontos.length) return;
-    const txs: ParsedTransaction[] = prontos.flatMap(i => i.transacoes);
-
-    // Mandar o mesmo extrato duas vezes é o erro mais fácil de cometer, e
-    // nada no caminho impedia: o lançamento entrava de novo e o mês fechava
-    // com o dobro. Mesma data, mesmo valor e mesma descrição já no
-    // Financeiro — ou repetidos entre os arquivos — chegam desmarcados.
-    const chave = (t: { date: string; amount: number; description: string }) =>
-      `${t.date}|${t.amount.toFixed(2)}|${t.description.trim().toLowerCase()}`;
-    const jaExiste = new Set(transactions.map(chave));
-    const marcadas = txs.map(t => {
-      const jaLancada = jaExiste.has(chave(t));
-      jaExiste.add(chave(t));
-      return { ...t, jaLancada, selected: !jaLancada };
-    });
+    // Mandar o mesmo extrato duas vezes é o erro mais fácil de cometer: o que
+    // já está no Financeiro ou se repete entre os arquivos chega desmarcado.
+    const marcadas = marcarRepetidas(transactions, prontos.map(i => i.transacoes)).map(t => ({ ...t, selected: !t.jaLancada }));
 
     const repetidas = marcadas.filter(t => t.jaLancada).length;
     if (repetidas) {
@@ -89,7 +80,9 @@ export default function Financial() {
     setIdsEmRevisao(prontos.map(i => i.id));
     setParsedTxs(marcadas);
     setShowImportPreview(true);
-  }, [revisarImportacoes]);
+    // Só ao tocar em Revisar: um lançamento novo não pode refazer a revisão aberta.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [revisarImportacoes, transacoesLidas]);
 
   /** Fecha a revisão; as leituras revisadas saem do painel. */
   const fecharRevisao = () => {
@@ -122,7 +115,7 @@ export default function Financial() {
     setIsImporting(false);
 
     if (!falharam.length) {
-      setToast({ message: `${gravadas} transaç${gravadas > 1 ? 'ões importadas' : 'ão importada'} com sucesso!`, type: 'success' });
+      setToast({ message: `${gravadas} lançamento${gravadas > 1 ? 's importados' : ' importado'}.`, type: 'success' });
       fecharRevisao();
       return;
     }
@@ -144,7 +137,11 @@ export default function Financial() {
       setToast({ message: 'Informe um valor maior que zero.', type: 'error' });
       return;
     }
-    if (!newTx.category) {
+    if (!newTx.date) {
+      setToast({ message: 'Escolha uma data.', type: 'error' });
+      return;
+    }
+    if (!newTx.category.trim()) {
       setToast({ message: 'Escolha uma categoria.', type: 'error' });
       return;
     }
@@ -152,17 +149,10 @@ export default function Financial() {
     try {
       await addTransaction({ ...newTx, amount });
       setIsAddModalOpen(false);
-      setNewTx({
-        amount: 0,
-        type: activeSegment === 'despesas' ? 'expense' : 'revenue',
-        category: '',
-        date: dataLocal(),
-        description: ''
-      });
-      setToast({ message: "Transação salva com sucesso", type: 'success' });
+      setToast({ message: "Lançamento salvo", type: 'success' });
     } catch (error) {
       console.error(error);
-      setToast({ message: "Erro ao salvar transação", type: 'error' });
+      setToast({ message: "Não consegui salvar. Verifique a internet.", type: 'error' });
     } finally {
       setIsSubmitting(false);
     }
@@ -337,8 +327,8 @@ export default function Financial() {
           {isFabOpen && (
             <>
               {[
-                { label: 'Lançar entrada', icon: ArrowDownLeft, action: () => { setNewTx({ ...newTx, type: 'revenue' }); setIsAddModalOpen(true); setIsFabOpen(false); } },
-                { label: 'Lançar saída', icon: ArrowUpRight, action: () => { setNewTx({ ...newTx, type: 'expense' }); setIsAddModalOpen(true); setIsFabOpen(false); } },
+                { label: 'Lançar entrada', icon: ArrowDownLeft, action: () => abrirFormulario('revenue') },
+                { label: 'Lançar saída', icon: ArrowUpRight, action: () => abrirFormulario('expense') },
                 { label: 'Importar extrato', icon: FileUp, action: () => { document.getElementById('statement-file-input')?.click(); } },
               ].map((item, i) => (
                 <motion.div
@@ -400,7 +390,7 @@ export default function Financial() {
                   {parsedTxs.filter(t => t.selected).length} de {parsedTxs.length} selecionadas
                 </p>
               </div>
-              <button onClick={fecharRevisao} className="p-2 rounded-full bg-white/5 text-white/50">
+              <button onClick={fecharRevisao} disabled={isImporting} aria-label="Fechar" className="w-11 h-11 -mr-2 flex items-center justify-center rounded-full text-ios-text-secondary disabled:opacity-40">
                 <X size={20} />
               </button>
             </div>
@@ -433,7 +423,7 @@ export default function Financial() {
             </div>
 
             <div className="p-5 border-t border-white/8 flex gap-3">
-              <Button variant="ghost" className="flex-1 min-h-12 py-1.5" onClick={fecharRevisao}>
+              <Button variant="ghost" className="flex-1 min-h-12 py-1.5" disabled={isImporting} onClick={fecharRevisao}>
                 Cancelar
               </Button>
               <Button
@@ -442,7 +432,7 @@ export default function Financial() {
                 disabled={!parsedTxs.some(t => t.selected)}
                 onClick={handleConfirmImport}
               >
-                Importar {parsedTxs.filter(t => t.selected).length} transações
+                Importar {parsedTxs.filter(t => t.selected).length}
               </Button>
             </div>
           </motion.div>
@@ -474,13 +464,7 @@ export default function Financial() {
             <div className="flex flex-col gap-4">
               <div className="flex flex-col gap-1">
                 <label className="text-[13px] font-medium text-ios-text-secondary px-1">Valor (R$)</label>
-                <input
-                  type="number"
-                  placeholder="0,00"
-                  className="bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-ios-text-primary text-[16px] focus:outline-none"
-                  value={newTx.amount || ''}
-                  onChange={e => setNewTx({ ...newTx, amount: parseFloat(e.target.value) })}
-                />
+                <CampoValor aria-label="Valor em reais" valor={newTx.amount} aoMudar={amount => setNewTx({ ...newTx, amount })} />
               </div>
               <div className="flex flex-col gap-1">
                 <label className="text-[13px] font-medium text-ios-text-secondary px-1">Categoria</label>

@@ -37,7 +37,7 @@ const daLinha = (l: Linha): Recorrente => ({
 
 const mesAtual = () => dataLocal().slice(0, 7);
 
-type NovoRecorrente = { descricao: string; valor: number; categoria: string; dia: number; inicio: string };
+type NovoRecorrente = { id: string; descricao: string; valor: number; categoria: string; dia: number; inicio: string };
 
 type Estado = {
   itens: Recorrente[];
@@ -106,8 +106,8 @@ export const useRecorrentes = create<Estado>((set, get) => {
     },
 
     adicionarFixo: async (novo) => {
-      const { error } = await supabase.from('beautyos_recorrentes').insert({
-        empresa_id: empresa(), tipo: 'fixo', descricao: novo.descricao, valor: novo.valor,
+      const { error } = await supabase.from('beautyos_recorrentes').upsert({
+        id: novo.id, empresa_id: empresa(), tipo: 'fixo', descricao: novo.descricao, valor: novo.valor,
         categoria: novo.categoria, dia: novo.dia, inicio: novo.inicio,
       });
       if (error) throw error;
@@ -116,22 +116,25 @@ export const useRecorrentes = create<Estado>((set, get) => {
 
     adicionarParcelado: async (novo) => {
       const lista = parcelas(novo.descricao, novo.valor, novo.inicio, novo.dia, novo.parcelas);
-      const { data, error } = await supabase.from('beautyos_recorrentes').insert({
-        empresa_id: empresa(), tipo: 'parcelado', descricao: novo.descricao, valor: novo.valor,
+      const { error } = await supabase.from('beautyos_recorrentes').upsert({
+        id: novo.id, empresa_id: empresa(), tipo: 'parcelado', descricao: novo.descricao, valor: novo.valor,
         categoria: novo.categoria, dia: novo.dia, parcelas: novo.parcelas, inicio: novo.inicio,
         ultimo_gerado: lista[lista.length - 1].competencia,
-      }).select('id').single();
+      });
       if (error) throw error;
       const { error: erroParcelas } = await supabase.from('beautyos_transactions').upsert(
         lista.map(p => ({
           empresa_id: empresa(), amount: p.amount, type: 'expense', category: novo.categoria,
-          date: p.date, description: p.description, recorrente_id: data.id, competencia: p.competencia,
+          date: p.date, description: p.description, recorrente_id: novo.id, competencia: p.competencia,
         })),
         { onConflict: 'recorrente_id,competencia', ignoreDuplicates: true },
       );
       if (erroParcelas) {
-        // Sem as parcelas o cadastro não serve: desfaz para a pessoa tentar de novo.
-        await supabase.from('beautyos_recorrentes').delete().eq('id', data.id);
+        // Sem as parcelas o cadastro não serve: desfaz. As parcelas saem antes,
+        // porque podem ter entrado e só a resposta se perdido; apagar o cadastro
+        // primeiro as deixaria soltas e a nova tentativa lançaria tudo em dobro.
+        const { error: erroLimpeza } = await supabase.from('beautyos_transactions').delete().eq('recorrente_id', novo.id);
+        if (!erroLimpeza) await supabase.from('beautyos_recorrentes').delete().eq('id', novo.id);
         throw erroParcelas;
       }
       await get().carregar();

@@ -7,7 +7,7 @@ import { BUSINESS_TYPES, VERTICALS, type BusinessType } from '../lib/vertical';
 import { ImportarContatos } from './ImportarContatos';
 import { SincronizarCalendario } from './SincronizarCalendario';
 import { GoogleAgenda } from './GoogleAgenda';
-import { lerValorEmReais } from '../lib/pix';
+import { lerPreco } from '../lib/pix';
 import { EntrarComCodigo } from './EquipeAcesso';
 
 const ACCENT_COLORS = [
@@ -197,9 +197,9 @@ export function Onboarding() {
   const adicionarServico = async () => {
     const nome = novoServico.nome.trim();
     // Serviço pode ser gratuito ("Avaliação"); "80.50" não pode virar 8050.
-    const preco = /^\s*0+([.,]0+)?\s*$/.test(novoServico.preco) ? 0 : lerValorEmReais(novoServico.preco) ?? NaN;
+    const preco = lerPreco(novoServico.preco);
     if (!nome) return;
-    if (!novoServico.preco.trim() || !Number.isFinite(preco) || preco < 0) {
+    if (preco === null) {
       setToast({ message: `Informe o preço de ${nome}.`, type: 'error' });
       return;
     }

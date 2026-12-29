@@ -1,5 +1,5 @@
 import assert from 'node:assert';
-import { periodo, moverPeriodo, serie, noPeriodo, somarMeses, dataNoMes, mesesAGerar, parcelas, valorDasParcelas, dizimo, ehDizimo } from '../node_modules/.tmp/financeiro.mjs';
+import { periodo, moverPeriodo, serie, noPeriodo, somarMeses, dataNoMes, mesesAGerar, parcelas, valorDasParcelas, dizimo, ehDizimo, marcarRepetidas } from '../node_modules/.tmp/financeiro.mjs';
 
 // Períodos. 01/10/2026 é quinta-feira; a semana começa no domingo 27/09.
 assert.deepStrictEqual({ ...periodo('dia', '2026-10-01'), pontos: undefined }, { tipo: 'dia', inicio: '2026-10-01', fim: '2026-10-01', rotulo: 'qui, 01/10', pontos: undefined });
@@ -72,5 +72,14 @@ assert.deepStrictEqual(dizimo(contas, outubro, 10), { receitas: 3455.5, devido: 
 assert.strictEqual(dizimo(contas, outubro, 10).falta, 95.55);
 assert.strictEqual(dizimo([{ date: '2026-10-05', amount: 100, type: 'revenue', category: 'x', description: 'x' }, { date: '2026-10-06', amount: 30, type: 'expense', category: 'Dízimo', description: '' }], outubro, 10).falta, 0, 'devolveu a mais: falta zero');
 assert.strictEqual(ehDizimo({ type: 'revenue', category: 'Dízimo', description: '' }), false, 'receita nunca é dízimo pago');
+
+// Extrato: iguais no mesmo arquivo são gastos diferentes; entre arquivos, não.
+const metro = { date: '2026-12-01', amount: 5.4, type: 'expense', description: 'METRO SP' };
+const pix = { date: '2026-12-01', amount: 50, type: 'revenue', description: 'PIX MARCOS' };
+const marcas = (fin, arqs) => marcarRepetidas(fin, arqs).map(t => t.jaLancada);
+assert.deepStrictEqual(marcas([], [[metro, metro, pix, { ...pix, type: 'expense' }]]), [false, false, false, false]);
+assert.deepStrictEqual(marcas([metro], [[metro, metro]]), [true, false], 'só a que já existe');
+assert.deepStrictEqual(marcas([], [[metro, metro], [metro, metro, metro]]), [false, false, true, true, false], 'entre arquivos');
+assert.deepStrictEqual(marcas([metro], [[metro, metro], [metro, metro]]), [true, false, true, true], 'não soma Financeiro com arquivo');
 
 console.log('OK — períodos, gráficos, fixos, parcelas e dízimo');

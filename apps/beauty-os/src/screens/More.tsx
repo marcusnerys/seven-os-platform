@@ -34,6 +34,7 @@ import { podeUsar } from '../lib/permissoes';
 
 import { supabase } from '../lib/supabase';
 import { useStore, TAMANHO_MAXIMO_FOTO, ERRO_FORMATO_FOTO } from '../lib/store';
+import { lerPreco } from '../lib/pix';
 import { getVertical } from '../lib/vertical';
 
 const ACCENT_COLORS = [
@@ -183,7 +184,8 @@ export default function More() {
       setToast({ message: 'Já existe um serviço com esse nome.', type: 'error' });
       return;
     }
-    if (newService.price.trim() === '' || !Number.isFinite(Number(newService.price.replace(',', '.'))) || Number(newService.price.replace(',', '.')) < 0) {
+    const preco = lerPreco(newService.price);
+    if (preco === null) {
       setToast({ message: 'Informe um preço válido (pode ser zero).', type: 'error' });
       return;
     }
@@ -191,8 +193,8 @@ export default function More() {
     try {
       await addService({
         name: newService.name.trim(),
-        price: Number(newService.price.replace(',', '.')),
-        duration: newService.duration || 60,
+        price: preco,
+        duration: newService.duration > 0 ? newService.duration : 60,
       });
       setNewService({ name: '', price: '', duration: 60 });
       setToast({ message: "Serviço adicionado", type: 'success' });
@@ -348,7 +350,8 @@ export default function More() {
                   />
                   <div className="grid grid-cols-2 gap-3">
                     <input 
-                      type="number"
+                      type="text"
+                      inputMode="decimal"
                       placeholder="Preço (R$)"
                       aria-label="Preço em reais"
                       className="bg-white/5 border border-white/10 rounded-xl px-4 py-3 focus:outline-none"

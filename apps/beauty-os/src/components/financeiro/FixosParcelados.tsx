@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { CreditCard, Plus, Repeat, X } from 'lucide-react';
 import { useStore } from '../../lib/store';
-import { cn, dataLocal, reais } from '../../lib/utils';
+import { cn, dataLocal, novoUUID, reais } from '../../lib/utils';
 import { somarMeses } from '../../lib/financeiro';
 import { lerValorEmReais } from '../../lib/pix';
 import { useRecorrentes, type Recorrente } from '../../lib/recorrentes';
@@ -40,7 +40,7 @@ export function FixosParcelados() {
   const mesAtual = dataLocal().slice(0, 7);
 
   const comSituacao = itens.map(r => ({ r, s: situacao(r, mesAtual) }));
-  const porMes = comSituacao.filter(({ s }) => s.ativo).reduce((n, { r }) => n + r.valor, 0);
+  const porMes = comSituacao.filter(({ r, s }) => s.ativo && r.inicio <= mesAtual).reduce((n, { r }) => n + r.valor, 0);
 
   const remover = async (r: Recorrente) => {
     const pergunta = r.tipo === 'fixo'
@@ -105,6 +105,9 @@ function FormularioRecorrente({ tipo, aoFechar }: { tipo: 'fixo' | 'parcelado'; 
   const adicionarParcelado = useRecorrentes(s => s.adicionarParcelado);
   const setToast = useStore(s => s.setToast);
   const hoje = dataLocal();
+  // Um id por formulário: tentar de novo depois de uma queda reaproveita o
+  // mesmo cadastro em vez de criar outro.
+  const [id] = React.useState(novoUUID);
   const [descricao, setDescricao] = React.useState('');
   const [valor, setValor] = React.useState('');
   const [categoria, setCategoria] = React.useState(tipo === 'fixo' ? 'Contas' : 'Compras');
@@ -117,7 +120,8 @@ function FormularioRecorrente({ tipo, aoFechar }: { tipo: 'fixo' | 'parcelado'; 
   const numero = lerValorEmReais(valor) ?? NaN;
   const parcelasN = Number(nParcelas);
   const diaN = Number(dia);
-  const valido = descricao.trim() && Number.isFinite(numero) && numero > 0 && diaN >= 1 && diaN <= 31 && /^\d{4}-\d{2}$/.test(inicio)
+  const diaValido = Number.isInteger(diaN) && diaN >= 1 && diaN <= 31;
+  const valido = descricao.trim() && Number.isFinite(numero) && numero > 0 && diaValido && /^\d{4}-\d{2}$/.test(inicio)
     && (tipo === 'fixo' || (Number.isInteger(parcelasN) && parcelasN >= 2 && parcelasN <= 120));
 
   const salvar = async (e: React.FormEvent) => {
@@ -125,7 +129,7 @@ function FormularioRecorrente({ tipo, aoFechar }: { tipo: 'fixo' | 'parcelado'; 
     if (!valido || salvando) return;
     setSalvando(true);
     try {
-      const base = { descricao: descricao.trim(), valor: Math.round(numero * 100) / 100, categoria, dia: diaN, inicio };
+      const base = { id, descricao: descricao.trim(), valor: Math.round(numero * 100) / 100, categoria, dia: diaN, inicio };
       if (tipo === 'fixo') await adicionarFixo(base);
       else await adicionarParcelado({ ...base, parcelas: parcelasN });
       setToast({
@@ -174,6 +178,7 @@ function FormularioRecorrente({ tipo, aoFechar }: { tipo: 'fixo' | 'parcelado'; 
             <input className={campo} type="month" value={inicio} onChange={e => setInicio(e.target.value)} />
           </label>
         </div>
+        {dia.trim() !== '' && !diaValido && <p role="alert" className="text-[13px] text-perigo -mt-2">O dia vai de 1 a 31.</p>}
         <label className="flex flex-col gap-1.5 text-[13px] text-ios-text-secondary">
           Categoria
           <select className={campo} value={categoria} onChange={e => setCategoria(e.target.value)}>

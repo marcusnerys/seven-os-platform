@@ -3,6 +3,7 @@ import { useStore } from '../lib/store';
 import { motion, AnimatePresence } from 'motion/react';
 import { X } from 'lucide-react';
 import { cn } from '../lib/utils';
+import { lerPreco } from '../lib/pix';
 
 export interface GlassCardProps extends React.HTMLAttributes<HTMLDivElement> {
   children: React.ReactNode;
@@ -257,6 +258,48 @@ export function Input({ className, ...props }: { className?: string } & React.In
       )}
       {...props}
     />
+  );
+}
+
+const escreverValor = (v: number) => (v ? (Number.isInteger(v) ? String(v) : v.toFixed(2).replace('.', ',')) : '');
+
+/**
+ * Campo de dinheiro. Texto, e não type="number": o navegador lia "1.500,00"
+ * como 1,5 e a receita entrava errada com aviso de sucesso. Devolve o número,
+ * 0 com o campo vazio e NaN enquanto o que foi digitado não é um valor.
+ */
+export function CampoValor({ valor, aoMudar, className, ...props }: {
+  valor: number;
+  aoMudar: (valor: number) => void;
+} & Omit<React.InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 'type'>) {
+  const [texto, setTexto] = React.useState(() => escreverValor(valor));
+  const ultimo = React.useRef(valor);
+  // O valor também muda por fora (voz, edição, formulário limpo).
+  React.useEffect(() => {
+    if (Object.is(valor, ultimo.current)) return;
+    ultimo.current = valor;
+    setTexto(escreverValor(valor));
+  }, [valor]);
+  const invalido = Number.isNaN(valor);
+  return (
+    <>
+      <Input
+        {...props}
+        type="text"
+        inputMode="decimal"
+        placeholder="0,00"
+        aria-invalid={invalido}
+        className={className}
+        value={texto}
+        onChange={e => {
+          const t = e.target.value;
+          ultimo.current = t.trim() ? lerPreco(t) ?? NaN : 0;
+          setTexto(t);
+          aoMudar(ultimo.current);
+        }}
+      />
+      {invalido && <p role="alert" className="text-[13px] text-perigo px-1">Escreva como 80,50 ou 1.500,00.</p>}
+    </>
   );
 }
 
