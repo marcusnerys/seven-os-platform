@@ -1,11 +1,10 @@
 import * as React from 'react';
 import { Check, HandHeart, Settings2 } from 'lucide-react';
 import { useStore } from '../../lib/store';
-import { dataLocal } from '../../lib/utils';
+import { dataLocal, reais } from '../../lib/utils';
 import { dizimo, type Periodo } from '../../lib/financeiro';
 import { GlassCard } from '../UI';
 
-const reais = (v: number) => `R$ ${v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 /**
  * Dízimo do período: o percentual das receitas (10% por padrão), quanto já
@@ -83,7 +82,7 @@ export function CartaoDizimo({ periodo }: { periodo: Periodo }) {
               className="w-20 h-10 px-3 rounded-xl bg-ios-surface border border-ios-border text-ios-text-primary text-[16px] focus:outline-none focus:border-ios-gold/50"
             />
             %
-            <button onClick={salvarPercentual} className="ml-auto min-h-10 py-1.5 px-4 rounded-xl bg-ios-gold text-[#111214] text-[13px] font-bold">Salvar</button>
+            <button onClick={salvarPercentual} className="ml-auto min-h-10 py-1.5 px-4 rounded-xl bg-ios-gold text-sobre-destaque text-[13px] font-bold">Salvar</button>
           </label>
           <button
             onClick={() => updateSettings({ dizimoAtivo: false }).catch(() => setToast({ message: 'Não consegui salvar.', type: 'error' }))}
@@ -115,7 +114,7 @@ export function CartaoDizimo({ periodo }: { periodo: Periodo }) {
             <button
               onClick={registrar}
               disabled={registrando}
-              className="min-h-11 py-1.5 rounded-2xl bg-ios-gold text-[#111214] text-[14px] font-bold disabled:opacity-50"
+              className="min-h-11 py-1.5 rounded-2xl bg-ios-gold text-sobre-destaque text-[14px] font-bold disabled:opacity-50"
             >
               {registrando ? 'Registrando...' : `Registrar dízimo de ${reais(falta)}`}
             </button>

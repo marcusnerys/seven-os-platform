@@ -228,7 +228,7 @@ export function Onboarding() {
     <motion.div
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
-      className="fixed inset-0 z-[200] flex flex-col items-center justify-between p-6 pt-14 pb-10 overflow-y-auto"
+      className="fixed inset-0 z-[200] flex flex-col items-center p-6 pt-10 pb-8 overflow-y-auto"
       style={{ background: selectedBg === 'dark' ? '#0B0B0D' : '#F2F2F7' }}
     >
       {/* Cabeçalho */}
@@ -242,7 +242,7 @@ export function Onboarding() {
         {stepIndex === 0 && <p className="text-[16px] mt-2" style={{ color: textSecondary }}>{STEP_TITLES.type}</p>}
       </div>
 
-      <div className="w-full max-w-sm flex flex-col gap-6 my-8">
+      <div className="w-full max-w-sm flex flex-col gap-6 my-7">
         <AnimatePresence mode="wait">
           {step === 'type' && (
             <motion.div key="type" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.12 }} className="flex flex-col gap-3">
@@ -487,7 +487,7 @@ export function Onboarding() {
       </div>
 
       {/* Ações */}
-      <div className="w-full max-w-sm flex flex-col gap-2">
+      <div className="w-full max-w-sm flex flex-col gap-2 mt-auto">
         {!ultimo ? (
           <button
             onClick={avancar}

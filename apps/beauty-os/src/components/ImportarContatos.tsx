@@ -172,7 +172,7 @@ export function ImportarContatos({ aoConcluir, aoRevisar }: {
                   />
                   <span aria-hidden className={cn(
                     'w-5 h-5 rounded-md border flex items-center justify-center shrink-0',
-                    marcado ? 'bg-ios-gold border-ios-gold text-[#111214]' : 'border-ios-text-secondary/50'
+                    marcado ? 'bg-ios-gold border-ios-gold text-sobre-destaque' : 'border-ios-text-secondary/50'
                   )}>
                     {marcado && <Check size={14} strokeWidth={3} />}
                   </span>
@@ -199,7 +199,7 @@ export function ImportarContatos({ aoConcluir, aoRevisar }: {
             type="button"
             onClick={() => importar(revisao.filter(c => marcados.has(c)))}
             disabled={ocupado || marcados.size === 0}
-            className="flex-1 min-h-12 py-1.5 rounded-2xl bg-ios-gold text-[#111214] text-[15px] font-bold disabled:opacity-40"
+            className="flex-1 min-h-12 py-1.5 rounded-2xl bg-ios-gold text-sobre-destaque text-[15px] font-bold disabled:opacity-40"
           >
             {ocupado ? 'Importando...' : `Importar ${marcados.size} contato${marcados.size === 1 ? '' : 's'}`}
           </button>
@@ -215,7 +215,7 @@ export function ImportarContatos({ aoConcluir, aoRevisar }: {
           type="button"
           onClick={escolherNaAgenda}
           disabled={ocupado}
-          className="min-h-14 py-1.5 rounded-2xl bg-ios-gold text-[#111214] text-[15px] font-bold flex items-center justify-center gap-2 disabled:opacity-50"
+          className="min-h-14 py-1.5 rounded-2xl bg-ios-gold text-sobre-destaque text-[15px] font-bold flex items-center justify-center gap-2 disabled:opacity-50"
         >
           <Contact size={20} /> Escolher na agenda do celular
         </button>
@@ -226,7 +226,7 @@ export function ImportarContatos({ aoConcluir, aoRevisar }: {
         disabled={ocupado}
         className={cn(
           'min-h-14 py-1.5 rounded-2xl text-[15px] font-bold flex items-center justify-center gap-2 disabled:opacity-50',
-          seletor ? 'border border-ios-border text-ios-text-primary' : 'bg-ios-gold text-[#111214]'
+          seletor ? 'border border-ios-border text-ios-text-primary' : 'bg-ios-gold text-sobre-destaque'
         )}
       >
         <FileUp size={20} /> Importar arquivo de contatos (.vcf)

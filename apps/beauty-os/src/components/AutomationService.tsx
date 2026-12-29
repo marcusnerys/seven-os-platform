@@ -1,16 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { useStore } from '../lib/store';
-import { getVertical } from '../lib/vertical';
 import { dataLocal, ehAniversarioHoje } from '../lib/utils';
 import { resolveMessage, openWhatsApp } from '../lib/whatsapp';
-import { Modal, Button } from './UI';
-import { Gift, MessageCircle, X } from 'lucide-react';
+import { Button } from './UI';
+import { MessageCircle } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 
 export function AutomationService() {
   const { clients, automationTemplates, automationLogs, addAutomationLog, user } = useStore();
   const settings = useStore(state => state.settings);
-  const vertical = getVertical(settings.businessType);
   const [pendingBirthdays, setPendingBirthdays] = useState<any[]>([]);
   const [showPrompt, setShowPrompt] = useState(false);
   // Quem já recebeu os parabéns nesta sessão. Voltar do WhatsApp recarrega os
@@ -99,57 +97,23 @@ export function AutomationService() {
   return (
     <AnimatePresence>
       {showPrompt && (
-        <motion.div 
-          initial={{ opacity: 0, y: 50 }}
+        <motion.section
+          initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.95 }}
-          className="absolute bottom-32 left-6 right-6 z-[60] pointer-events-none"
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.2 }}
+          aria-label="Aniversários de hoje"
+          className="absolute bottom-24 inset-x-4 z-[60] mx-auto max-w-[420px] rounded-2xl bg-ios-surface border border-white/12 shadow-xl p-4"
         >
-          <div className="max-w-[400px] mx-auto pointer-events-auto">
-            <div className="bg-ios-surface/95 backdrop-blur-2xl border border-ios-gold/20 rounded-[28px] p-5 shadow-[0_30px_60px_rgba(0,0,0,0.6)] flex flex-col gap-4">
-              <div className="flex items-start justify-between">
-                <div className="flex items-center gap-3">
-                  <div className="w-12 h-12 rounded-full bg-ios-gold/10 flex items-center justify-center text-ios-gold">
-                    <Gift size={24} />
-                  </div>
-                  <div className="flex flex-col">
-                    <h3 className="text-[16px] font-bold text-white tracking-tight">Aniversários de Hoje 🎂</h3>
-                    <p className="text-[12px] text-ios-text-secondary">
-                      {pendingBirthdays.length} {pendingBirthdays.length === 1
-                        ? `${vertical.clientNoun.toLowerCase()} faz`
-                        : `${vertical.clientNounPlural.toLowerCase()} fazem`} aniversário.
-                    </p>
-                  </div>
-                </div>
-                <button onClick={handleDismiss} className="p-1 text-white/20 hover:text-white/50">
-                   <X size={20} />
-                </button>
-              </div>
-
-              <div className="flex flex-col gap-2">
-                {pendingBirthdays.slice(0, 2).map(c => (
-                  <div key={c.id} className="flex items-center justify-between px-2 py-1">
-                    <span className="text-[13px] text-white/80 font-medium">{c.name}</span>
-                    <span className="text-[12px] text-ios-text-secondary">{c.phone}</span>
-                  </div>
-                ))}
-                {pendingBirthdays.length > 2 && (
-                  <p className="text-[12px] text-ios-gold font-medium px-2 italic">+ {pendingBirthdays.length - 2} {vertical.clientGender === 'f' ? 'outras' : 'outros'} {vertical.clientNounPlural.toLowerCase()}</p>
-                )}
-              </div>
-
-              <div className="flex gap-3 mt-1">
-                <Button onClick={handleSendAll} className="flex-1 min-h-12 py-1.5 font-bold">
-                  <MessageCircle size={18} className="mr-2" />
-                  {pendingBirthdays.length > 1 ? 'Próximo Parabéns' : 'Enviar Parabéns'}
-                </Button>
-                <Button variant="secondary" onClick={handleDismiss} className="min-h-12 py-1.5 border-none">
-                  Ignorar
-                </Button>
-              </div>
-            </div>
+          <p className="text-[17px] leading-[1.35] text-ios-text-primary">
+            <b className="font-semibold">{pendingBirthdays[0]?.name}</b> faz aniversário hoje.
+            {pendingBirthdays.length > 1 && ` Depois, mais ${pendingBirthdays.length - 1}.`}
+          </p>
+          <div className="flex flex-wrap gap-3 mt-3">
+            <Button onClick={handleSendAll} className="flex-1 whitespace-nowrap"><MessageCircle size={18} /> Mandar parabéns</Button>
+            <Button variant="secondary" onClick={handleDismiss}>Hoje não</Button>
           </div>
-        </motion.div>
+        </motion.section>
       )}
     </AnimatePresence>
   );

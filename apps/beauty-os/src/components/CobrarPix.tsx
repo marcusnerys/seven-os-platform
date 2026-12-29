@@ -5,8 +5,8 @@ import { codigoPix, chavePixValida, lerValorEmReais } from '../lib/pix';
 import { openWhatsApp } from '../lib/whatsapp';
 import { EQUIPE } from '../lib/equipe';
 import { Modal } from './UI';
+import { reais } from '../lib/utils';
 
-const reais = (v: number) => `R$ ${v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 /**
  * Cobrança por PIX copia e cola: gera o código com a chave do negócio e o
@@ -66,7 +66,7 @@ export function CobrarPix({ cliente, valorInicial, aoFechar }: {
               <input className={campo} value={valor} onChange={e => setValor(e.target.value)} inputMode="decimal" placeholder="0,00" autoFocus={!valorInicial} />
             </label>
             {valor.trim() !== '' && (numero === null
-              ? <p className="text-[13px] text-red-400">Valor inválido. Use só números, como 80 ou 80,50.</p>
+              ? <p className="text-[13px] text-perigo">Valor inválido. Use só números, como 80 ou 80,50.</p>
               : <p className="text-[15px] font-semibold text-ios-text-primary">{cliente.name} vai pagar {reais(numero)}</p>)}
             {codigo && (
               <textarea
@@ -77,10 +77,10 @@ export function CobrarPix({ cliente, valorInicial, aoFechar }: {
               />
             )}
             <div className="flex flex-wrap gap-2">
-              <button onClick={copiar} disabled={!codigo} className="flex-auto px-2 min-h-12 py-1.5 rounded-2xl border border-ios-border text-ios-text-primary text-[14px] font-semibold flex items-center justify-center gap-1.5 disabled:opacity-40">
+              <button onClick={copiar} disabled={!codigo} className="flex-auto px-2 min-h-12 py-1.5 rounded-2xl border border-ios-border text-ios-text-primary text-[14px] font-semibold flex items-center justify-center gap-1.5 disabled:opacity-50">
                 <Copy size={16} /> Copiar código
               </button>
-              <button onClick={enviar} disabled={!codigo} className="flex-auto px-2 min-h-12 py-1.5 rounded-2xl bg-ios-gold text-[#111214] text-[14px] font-bold flex items-center justify-center gap-1.5 disabled:opacity-40">
+              <button onClick={enviar} disabled={!codigo} className="flex-auto px-2 min-h-12 py-1.5 rounded-2xl bg-ios-gold text-sobre-destaque text-[14px] font-bold flex items-center justify-center gap-1.5 disabled:opacity-50">
                 <Send size={16} /> Enviar no WhatsApp
               </button>
             </div>

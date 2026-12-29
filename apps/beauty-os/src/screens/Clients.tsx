@@ -511,7 +511,7 @@ export default function Clients() {
               <div className="flex flex-col gap-1">
                 <div className="flex items-center justify-between px-1">
                   <label className="text-[13px] font-medium text-ios-text-secondary">Telefone</label>
-                  {phoneError && <span className="text-[13px] text-red-400 font-medium">Formato inválido</span>}
+                  {phoneError && <span className="text-[13px] text-perigo font-medium">Formato inválido</span>}
                 </div>
                 <input 
                   placeholder="(11) 99999-9999"

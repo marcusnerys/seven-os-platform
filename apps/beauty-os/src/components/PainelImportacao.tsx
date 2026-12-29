@@ -116,7 +116,7 @@ export function PainelImportacao() {
                 <button
                   type="button"
                   onClick={revisar}
-                  className="flex-1 min-h-11 py-1.5 rounded-2xl bg-ios-gold text-[#111214] text-[14px] font-bold"
+                  className="flex-1 min-h-11 py-1.5 rounded-2xl bg-ios-gold text-sobre-destaque text-[14px] font-bold"
                 >
                   Revisar {lancamentosProntos} lançamento{lancamentosProntos === 1 ? '' : 's'}
                 </button>
@@ -188,7 +188,7 @@ function LinhaImportacao({ item, aoRemover, aoLerOffline }: { item: Importacao; 
         </span>
         <div className="flex-1 min-w-0">
           <p className="text-[14px] font-semibold text-ios-text-primary truncate">{item.arquivo}</p>
-          <p className={cn('text-[12px]', item.status === 'erro' ? 'text-red-500' : 'text-ios-text-secondary')} aria-live="polite">
+          <p className={cn('text-[12px]', item.status === 'erro' ? 'text-perigo' : 'text-ios-text-secondary')} aria-live="polite">
             {item.status === 'enviando' && `Enviando ${Math.round(item.enviado * 100)}%`}
             {item.status === 'lendo' && (offline
               ? `Lendo sem IA ${Math.round(item.enviado * 100)}%`

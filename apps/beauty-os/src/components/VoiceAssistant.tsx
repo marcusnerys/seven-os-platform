@@ -410,7 +410,7 @@ export function VoiceAssistant() {
                 )}
                 <span className={cn(
                   'relative w-16 h-16 rounded-full flex items-center justify-center transition-colors',
-                  VOZ_DISPONIVEL ? 'bg-ios-gold text-[#111214]' : 'bg-ios-text-secondary/15 text-ios-text-primary',
+                  VOZ_DISPONIVEL ? 'bg-ios-gold text-sobre-destaque' : 'bg-ios-text-secondary/15 text-ios-text-primary',
                   isProcessing && 'opacity-70'
                 )}>
                   {isProcessing
@@ -499,7 +499,7 @@ export function VoiceAssistant() {
                   <button
                     type="submit"
                     disabled={!digitado.trim() || isProcessing}
-                    className="min-h-12 py-1.5 px-4 rounded-2xl bg-ios-gold text-[#111214] font-bold text-[14px] disabled:opacity-35 transition-opacity"
+                    className="min-h-12 py-1.5 px-4 rounded-2xl bg-ios-gold text-sobre-destaque font-bold text-[14px] disabled:opacity-35 transition-opacity"
                   >
                     Enviar
                   </button>

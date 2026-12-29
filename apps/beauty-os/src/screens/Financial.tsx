@@ -425,7 +425,7 @@ export default function Financial() {
                       {tx.jaLancada && <span className="text-ios-gold"> · já lançada</span>}
                     </p>
                   </div>
-                  <span className={cn("text-[14px] font-bold shrink-0", tx.type === 'revenue' ? "text-entrou" : "text-red-400")}>
+                  <span className={cn("text-[14px] font-bold shrink-0", tx.type === 'revenue' ? "text-entrou" : "text-perigo")}>
                     {reais(tx.type === 'revenue' ? tx.amount : -tx.amount, true)}
                   </span>
                 </button>

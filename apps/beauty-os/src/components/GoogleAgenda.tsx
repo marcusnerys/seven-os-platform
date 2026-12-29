@@ -92,7 +92,7 @@ export function GoogleAgenda() {
         <button
           onClick={conectar}
           disabled={ocupado !== null}
-          className="min-h-14 py-1.5 rounded-2xl bg-ios-gold text-[#111214] text-[15px] font-bold flex items-center justify-center gap-2 disabled:opacity-50"
+          className="min-h-14 py-1.5 rounded-2xl bg-ios-gold text-sobre-destaque text-[15px] font-bold flex items-center justify-center gap-2 disabled:opacity-50"
         >
           {ocupado === 'conectar' ? <Loader2 size={20} className="animate-spin" /> : <CalendarCheck size={20} />}
           Conectar Google Agenda
@@ -114,7 +114,7 @@ export function GoogleAgenda() {
         </div>
       </div>
       {status.erro && (
-        <p className="text-[12px] text-red-500">Último envio falhou: {status.erro}. Toque em "Enviar agora" para tentar de novo.</p>
+        <p className="text-[12px] text-perigo">Último envio falhou: {status.erro}. Toque em "Enviar agora" para tentar de novo.</p>
       )}
       <div className="flex gap-2">
         <button

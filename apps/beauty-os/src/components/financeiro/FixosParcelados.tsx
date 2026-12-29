@@ -1,13 +1,12 @@
 import * as React from 'react';
 import { CreditCard, Plus, Repeat, X } from 'lucide-react';
 import { useStore } from '../../lib/store';
-import { cn, dataLocal } from '../../lib/utils';
+import { cn, dataLocal, reais } from '../../lib/utils';
 import { somarMeses } from '../../lib/financeiro';
 import { lerValorEmReais } from '../../lib/pix';
 import { useRecorrentes, type Recorrente } from '../../lib/recorrentes';
 import { GlassCard, Modal } from '../UI';
 
-const reais = (v: number) => `R$ ${v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 const mesCurto = (mes: string) => `${MESES[Number(mes.slice(5, 7)) - 1]}/${mes.slice(2, 4)}`;
 const CATEGORIAS = ['Contas', 'Aluguel', 'Moradia', 'Educação', 'Saúde', 'Transporte', 'Assinaturas', 'Compras', 'Empréstimo', 'Outros'];
@@ -181,7 +180,7 @@ function FormularioRecorrente({ tipo, aoFechar }: { tipo: 'fixo' | 'parcelado'; 
             {CATEGORIAS.map(c => <option key={c} value={c}>{c}</option>)}
           </select>
         </label>
-        <button type="submit" disabled={!valido || salvando} className="min-h-12 py-1.5 rounded-2xl bg-ios-gold text-[#111214] text-[15px] font-bold disabled:opacity-40">
+        <button type="submit" disabled={!valido || salvando} className="min-h-12 py-1.5 rounded-2xl bg-ios-gold text-sobre-destaque text-[15px] font-bold disabled:opacity-50">
           {salvando ? 'Salvando...' : tipo === 'fixo' ? 'Salvar gasto fixo' : `Lançar ${Number.isInteger(parcelasN) && parcelasN >= 2 ? parcelasN : ''} parcelas`}
         </button>
       </form>
