@@ -114,7 +114,7 @@ export function GoogleAgenda() {
         </div>
       </div>
       {status.erro && (
-        <p className="text-[12px] text-perigo">Último envio falhou: {status.erro}. Toque em "Enviar agora" para tentar de novo.</p>
+        <p className="text-[12px] text-perigo">Último envio falhou: {status.erro}.{/conecte de novo/.test(status.erro) ? '' : ' Toque em "Enviar agora" para tentar de novo.'}</p>
       )}
       <div className="flex gap-2">
         <button
