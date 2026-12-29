@@ -110,9 +110,7 @@ export function Button({ children, className, variant = 'primary', loading, disa
 }
 
 export function Toast({ message, type = 'success', isVisible, onClose }: { message: string, type?: 'success' | 'error', isVisible: boolean, onClose: () => void }) {
-  // Com o assistente de voz aberto, o aviso sobe para o topo: embaixo ele
-  // cobria o cartão de resultado da folha do assistente.
-  const vozAberta = useStore(state => state.isVoiceActive);
+  // No topo: embaixo ele cobria o botão principal das janelas e o assistente.
   React.useEffect(() => {
     if (isVisible) {
       const timer = setTimeout(onClose, 3000);
@@ -124,13 +122,10 @@ export function Toast({ message, type = 'success', isVisible, onClose }: { messa
     <AnimatePresence>
       {isVisible && (
         <motion.div
-          initial={{ opacity: 0, y: vozAberta ? -30 : 50, scale: 0.9 }}
+          initial={{ opacity: 0, y: -30, scale: 0.96 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
-          exit={{ opacity: 0, y: vozAberta ? -20 : 20, scale: 0.9 }}
-          className={cn(
-            "fixed left-1/2 -translate-x-1/2 z-[300] w-max max-w-[90vw]",
-            vozAberta ? "top-[calc(env(safe-area-inset-top)+12px)]" : "bottom-[calc(env(safe-area-inset-bottom)+84px)]"
-          )}
+          exit={{ opacity: 0, y: -20, scale: 0.96 }}
+          className="fixed left-1/2 -translate-x-1/2 z-[300] w-max max-w-[90vw] top-[calc(env(safe-area-inset-top)+12px)]"
         >
           <div role={type === 'error' ? 'alert' : 'status'} className="px-4 py-3 rounded-[14px] bg-ios-surface border border-white/15 shadow-xl flex items-center gap-3">
             <div className={cn("w-2 h-2 shrink-0 rounded-full", type === 'success' ? "bg-entrou" : "bg-perigo")} />

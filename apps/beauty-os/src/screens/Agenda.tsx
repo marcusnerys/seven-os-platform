@@ -480,7 +480,8 @@ export default function Agenda() {
               </div>
               <dl className="text-[16px] divide-y divide-ios-border">
                 {[
-                  ['Quando', `${diaPorExtenso(selectedAppointment.date)}, das ${selectedAppointment.time.slice(0, 5)} às ${emHora(emMinutos(selectedAppointment.time) + (selectedAppointment.duration || 60))}`],
+                  ['Dia', diaPorExtenso(selectedAppointment.date)],
+                  ['Horário', `${selectedAppointment.time.slice(0, 5)} às ${emHora(emMinutos(selectedAppointment.time) + (selectedAppointment.duration || 60))}`],
                   ['Valor', reais(selectedAppointment.price)],
                   ['Situação', `${statusDito[selectedAppointment.status]}${selectedAppointment.clientId === 'public-booking' ? ', sem cadastro' : ''}`],
                   ['Telefone', mostrarTelefone(clients.find(c => c.id === selectedAppointment.clientId)?.phone || selectedAppointment.clientPhone || '')],

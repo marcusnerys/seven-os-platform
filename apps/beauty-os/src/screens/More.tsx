@@ -315,7 +315,7 @@ export default function More() {
 
           <div className="flex flex-wrap items-end justify-between gap-3 pt-2">
             <Logo size="sm" />
-            <p className="text-[13px] text-ios-text-secondary">Leshanot OS v3.2.1</p>
+            <p className="text-[13px] text-ios-text-secondary">Leshanot OS v3.3.0</p>
           </div>
         </div>
       </div>
