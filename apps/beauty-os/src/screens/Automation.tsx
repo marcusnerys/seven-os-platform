@@ -224,17 +224,17 @@ export default function Automation() {
                 />
               </div>
 
-              <div className="flex gap-3">
+              <div className="flex flex-wrap gap-3">
                 <Button 
                   variant="secondary" 
-                  className="flex-1 h-12 bg-white/5 border-white/5"
+                  className="flex-1 min-h-12 py-1.5 bg-white/5 border-white/5"
                   onClick={() => showPreview(template)}
                 >
                   <Eye size={16} />
                   Preview
                 </Button>
                 <Button 
-                  className="flex-1 h-12"
+                  className="flex-1 min-h-12 py-1.5"
                   onClick={() => handleSave(template.id, rascunhos[template.id] ?? template.message)}
                   loading={loadingId === template.id}
                 >
@@ -315,7 +315,7 @@ export default function Automation() {
                         />
                       </div>
 
-                      <Button className="w-full h-12" onClick={handlePrepareCampaign}>
+                      <Button className="w-full min-h-12 py-1.5" onClick={handlePrepareCampaign}>
                         <Users size={16} />
                         Ver Destinatários
                       </Button>
@@ -392,7 +392,7 @@ export default function Automation() {
                       <span className="text-[12px] font-medium">Formatação iOS compatível</span>
                    </div>
                 </div>
-                <Button onClick={() => setIsPreviewOpen(false)} className="w-full h-14">
+                <Button onClick={() => setIsPreviewOpen(false)} className="w-full min-h-14 py-1.5">
                    Entendido
                 </Button>
              </div>

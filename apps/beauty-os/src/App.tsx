@@ -104,7 +104,7 @@ export default function App() {
   
   if (isPublicRoute) {
     return (
-      <div className="min-h-screen w-full bg-[#050505] text-white pt-[env(safe-area-inset-top)]">
+      <div className="h-[100dvh] overflow-y-auto w-full bg-[#050505] text-white pt-[env(safe-area-inset-top)]">
         <BookingPage />
       </div>
     );

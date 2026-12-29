@@ -271,7 +271,7 @@ export default function More() {
                onChange={handleFileChange} 
              />
            </div>
-           <div className="flex-1">
+           <div className="flex-1 min-w-0">
              <h3 className="text-[18px] font-bold text-ios-text-primary tracking-tightest">
                {user?.user_metadata?.full_name || 'Usuário'}
              </h3>
@@ -330,7 +330,7 @@ export default function More() {
               Sair da conta
             </Button>
             <p className="text-center text-[10px] text-ios-text-secondary mt-6 font-medium tracking-widest uppercase opacity-40">
-              {settings.studioName || 'Leshanot OS'} · v3.2.0
+              {settings.studioName || 'Leshanot OS'} · v3.2.1
             </p>
           </div>
         </div>
@@ -396,7 +396,7 @@ export default function More() {
                       onChange={e => setNewService({ ...newService, duration: parseInt(e.target.value) })}
                     />
                   </div>
-                  <Button onClick={handleAddService} loading={loadingAction === 'add-service'} className="h-14">
+                  <Button onClick={handleAddService} loading={loadingAction === 'add-service'} className="min-h-14 py-1.5">
                     <PlusIcon size={18} />
                     Adicionar Serviço
                   </Button>
@@ -444,11 +444,11 @@ export default function More() {
             title="Configurações"
             footer={
               <div className="grid grid-cols-2 gap-3">
-                <Button variant="secondary" className="h-14" onClick={() => setIsSettingsOpen(false)}>
+                <Button variant="secondary" className="min-h-14 py-1.5" onClick={() => setIsSettingsOpen(false)}>
                   Cancelar
                 </Button>
                 <Button 
-                  className="h-14"
+                  className="min-h-14 py-1.5"
                   onClick={handleSaveSettings} 
                   loading={loadingAction === 'save-settings'}
                 >
@@ -567,7 +567,7 @@ export default function More() {
                         type="button"
                         onClick={() => setTheme(themeAccent, bg)}
                         className={cn(
-                          "h-10 rounded-xl text-[13px] font-bold border-2 transition-all",
+                          "min-h-10 py-1.5 rounded-xl text-[13px] font-bold border-2 transition-all",
                           themeBg === bg ? "border-ios-gold" : "border-white/10 opacity-50"
                         )}
                         style={{ background: bg === 'dark' ? '#0B0B0D' : '#F2F2F7', color: bg === 'dark' ? '#F5F5F7' : '#1C1C1E' }}
@@ -611,14 +611,14 @@ export default function More() {
               <div className="flex gap-3">
                 <Button 
                   variant="secondary" 
-                  className="flex-1 h-14" 
+                  className="flex-1 min-h-14 py-1.5" 
                   onClick={copyBookingLink}
                 >
                   <Save size={18} />
                   Copiar Link
                 </Button>
                 <Button 
-                  className="flex-1 h-14" 
+                  className="flex-1 min-h-14 py-1.5" 
                   onClick={() => setIsBrowserOpen(false)}
                 >
                   Fechar

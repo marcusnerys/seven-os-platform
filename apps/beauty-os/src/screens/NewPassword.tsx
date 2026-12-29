@@ -54,13 +54,13 @@ export default function NewPassword() {
   };
 
   return (
-    <div className="h-full w-full bg-ios-bg flex flex-col items-center justify-center p-6 sm:p-8 relative overflow-hidden">
-      <div className="absolute top-[-20%] left-[-20%] w-[140%] h-[140%] bg-[radial-gradient(circle_at_center,rgba(230,192,139,0.08)_0%,transparent_70%)] pointer-events-none" />
+    <div className="h-[100dvh] w-full bg-ios-bg flex flex-col items-center p-6 sm:p-8 relative overflow-x-hidden overflow-y-auto">
+      <div className="fixed top-[-20%] left-[-20%] w-[140%] h-[140%] bg-[radial-gradient(circle_at_center,rgba(230,192,139,0.08)_0%,transparent_70%)] pointer-events-none" />
 
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
-        className="w-full max-w-[340px] flex flex-col items-center gap-10 z-10"
+        className="w-full max-w-[340px] my-auto shrink-0 flex flex-col items-center gap-10 z-10"
       >
         <div className="flex flex-col items-center gap-4">
           <Logo size="lg" />
@@ -117,7 +117,7 @@ export default function NewPassword() {
 
             {erro && <p className="text-[12px] text-red-400 px-1">{erro}</p>}
 
-            <Button type="submit" loading={salvando} className="w-full h-14 mt-2" disabled={!senha || !confirmacao}>
+            <Button type="submit" loading={salvando} className="w-full min-h-14 py-1.5 mt-2" disabled={!senha || !confirmacao}>
               Salvar nova senha
             </Button>
           </form>

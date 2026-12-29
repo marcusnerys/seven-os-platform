@@ -24,13 +24,18 @@
 
 @layer base {
   body {
-    @apply bg-ios-bg text-ios-text-primary overflow-hidden font-sans antialiased;
+    @apply bg-ios-bg text-ios-text-primary overflow-hidden font-sans antialiased wrap-break-word;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
   
   h1, h2, h3 {
     @apply tracking-tightest;
+  }
+
+  /* Com letra grande o texto apertava o ícone até ele sumir. */
+  button > svg {
+    flex-shrink: 0;
   }
 }
 

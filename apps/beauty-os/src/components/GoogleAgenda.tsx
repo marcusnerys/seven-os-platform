@@ -92,7 +92,7 @@ export function GoogleAgenda() {
         <button
           onClick={conectar}
           disabled={ocupado !== null}
-          className="h-14 rounded-2xl bg-ios-gold text-[#111214] text-[15px] font-bold flex items-center justify-center gap-2 disabled:opacity-50"
+          className="min-h-14 py-1.5 rounded-2xl bg-ios-gold text-[#111214] text-[15px] font-bold flex items-center justify-center gap-2 disabled:opacity-50"
         >
           {ocupado === 'conectar' ? <Loader2 size={20} className="animate-spin" /> : <CalendarCheck size={20} />}
           Conectar Google Agenda
@@ -120,14 +120,14 @@ export function GoogleAgenda() {
         <button
           onClick={sincronizar}
           disabled={ocupado !== null}
-          className="flex-1 h-11 rounded-2xl border border-ios-border text-ios-text-primary text-[13px] font-semibold flex items-center justify-center gap-1.5 disabled:opacity-50"
+          className="flex-1 min-h-11 py-1.5 rounded-2xl border border-ios-border text-ios-text-primary text-[13px] font-semibold flex items-center justify-center gap-1.5 disabled:opacity-50"
         >
           {ocupado === 'sincronizar' ? <Loader2 size={15} className="animate-spin" /> : <RefreshCw size={15} />} Enviar agora
         </button>
         <button
           onClick={desconectar}
           disabled={ocupado !== null}
-          className="h-11 px-4 rounded-2xl border border-ios-border text-ios-text-secondary text-[13px] font-semibold flex items-center justify-center gap-1.5 disabled:opacity-50"
+          className="min-h-11 py-1.5 px-4 rounded-2xl border border-ios-border text-ios-text-secondary text-[13px] font-semibold flex items-center justify-center gap-1.5 disabled:opacity-50"
         >
           <Unplug size={15} /> Desconectar
         </button>

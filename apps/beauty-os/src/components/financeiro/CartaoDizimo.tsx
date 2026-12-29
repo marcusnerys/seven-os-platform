@@ -83,7 +83,7 @@ export function CartaoDizimo({ periodo }: { periodo: Periodo }) {
               className="w-20 h-10 px-3 rounded-xl bg-ios-surface border border-ios-border text-ios-text-primary text-[16px] focus:outline-none focus:border-ios-gold/50"
             />
             %
-            <button onClick={salvarPercentual} className="ml-auto h-10 px-4 rounded-xl bg-ios-gold text-[#111214] text-[13px] font-bold">Salvar</button>
+            <button onClick={salvarPercentual} className="ml-auto min-h-10 py-1.5 px-4 rounded-xl bg-ios-gold text-[#111214] text-[13px] font-bold">Salvar</button>
           </label>
           <button
             onClick={() => updateSettings({ dizimoAtivo: false }).catch(() => setToast({ message: 'Não consegui salvar.', type: 'error' }))}
@@ -98,12 +98,12 @@ export function CartaoDizimo({ periodo }: { periodo: Periodo }) {
         <p className="text-[14px] text-ios-text-secondary">Sem receitas neste período.</p>
       ) : (
         <>
-          <div className="flex items-end justify-between gap-3">
+          <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
               <p className="text-[12px] text-ios-text-secondary">A devolver</p>
               <p className="text-[24px] font-bold text-ios-text-primary leading-tight">{reais(devido)}</p>
             </div>
-            <div className="text-right">
+            <div className="ml-auto text-right">
               <p className="text-[12px] text-ios-text-secondary">Devolvido</p>
               <p className="text-[16px] font-semibold text-ios-text-primary">{reais(devolvido)}</p>
             </div>
@@ -115,7 +115,7 @@ export function CartaoDizimo({ periodo }: { periodo: Periodo }) {
             <button
               onClick={registrar}
               disabled={registrando}
-              className="h-11 rounded-2xl bg-ios-gold text-[#111214] text-[14px] font-bold disabled:opacity-50"
+              className="min-h-11 py-1.5 rounded-2xl bg-ios-gold text-[#111214] text-[14px] font-bold disabled:opacity-50"
             >
               {registrando ? 'Registrando...' : `Registrar dízimo de ${reais(falta)}`}
             </button>

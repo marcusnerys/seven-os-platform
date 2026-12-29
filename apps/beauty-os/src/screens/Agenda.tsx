@@ -225,10 +225,10 @@ export default function Agenda() {
   };
 
   return (
-    <div className="flex flex-col h-full overflow-hidden">
+    <div className="flex flex-col h-full overflow-x-hidden overflow-y-auto hide-scrollbar">
       {/* Header */}
       <div className="px-5 pt-5 pb-2 shrink-0">
-        <div className="flex items-center justify-between mb-4 mt-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-4 mt-2">
           <Logo size="sm" />
           <h1 className="text-[16px] font-bold tracking-tightest uppercase text-ios-text-secondary opacity-40">Agenda</h1>
         </div>
@@ -264,7 +264,7 @@ export default function Agenda() {
         {/* Week day headers */}
         <div className="grid grid-cols-7 mb-2 rounded-xl px-1 py-2" style={{ border: `1px solid ${isLight ? 'rgba(0,0,0,0.06)' : 'rgba(255,255,255,0.08)'}` }}>
           {weekDays.map(d => (
-            <div key={d} className="text-center text-[11px] font-bold uppercase tracking-wide" style={{ color: textSecondary }}>
+            <div key={d} className="text-center text-[11px] font-bold uppercase tracking-wide whitespace-nowrap" style={{ color: textSecondary }}>
               {d}
             </div>
           ))}
@@ -308,7 +308,7 @@ export default function Agenda() {
       </div>
 
       {/* Timeline */}
-      <div className="flex-1 overflow-y-auto px-5 pb-12 hide-scrollbar">
+      <div className="flex-1 min-h-[160px] overflow-y-auto px-5 pb-12 hide-scrollbar">
         {/* Selected day label */}
         <div className="flex items-center gap-2 mb-4">
           <span className="text-[11px] font-bold uppercase tracking-widest" style={{ color: textSecondary }}>
@@ -498,7 +498,7 @@ export default function Agenda() {
               <div className="flex flex-col gap-3">
                 {selectedAppointment.status === 'Pendente' && (
                   <Button 
-                    className="w-full h-14"
+                    className="w-full min-h-14 py-1.5"
                     onClick={async () => {
                       try {
                         await updateAppointmentStatus(selectedAppointment.id, 'Confirmado');
@@ -514,7 +514,7 @@ export default function Agenda() {
                 )}
                 {selectedAppointment.status === 'Confirmado' && (
                   <Button
-                    className="w-full h-14"
+                    className="w-full min-h-14 py-1.5"
                     loading={concluindo}
                     disabled={concluindo}
                     onClick={async () => {
@@ -535,10 +535,10 @@ export default function Agenda() {
                     Concluir Atendimento
                   </Button>
                 )}
-                <div className="flex gap-3">
+                <div className="flex flex-wrap gap-3">
                   <Button
                     variant="secondary"
-                    className="h-14 px-4 border-ios-gold/20"
+                    className="min-h-14 py-1.5 px-4 border-ios-gold/20"
                     onClick={() => exportICS(selectedAppointment)}
                     title="Exportar para Calendário"
                   >
@@ -546,7 +546,7 @@ export default function Agenda() {
                   </Button>
                   <Button
                     variant="secondary"
-                    className="flex-1 h-14"
+                    className="flex-1 px-3 min-h-14 py-1.5"
                     onClick={() => {
                       setNewAppt({
                         clientId: selectedAppointment.clientId,
@@ -574,7 +574,7 @@ export default function Agenda() {
                   {selectedAppointment.status === 'Cancelado' && (
                     <Button
                       variant="secondary"
-                      className="flex-1 h-14 text-red-100 hover:text-red-400 border border-red-900/20"
+                      className="flex-1 px-3 min-h-14 py-1.5 text-red-100 hover:text-red-400 border border-red-900/20"
                       onClick={async () => {
                         if (!confirm('Excluir este agendamento da agenda?')) return;
                         try {
@@ -592,7 +592,7 @@ export default function Agenda() {
                   {(selectedAppointment.status === 'Confirmado' || selectedAppointment.status === 'Pendente') && (
                     <Button
                       variant="secondary"
-                      className="flex-1 h-14 text-red-100 hover:text-red-400 border border-red-900/20"
+                      className="flex-1 px-3 min-h-14 py-1.5 text-red-100 hover:text-red-400 border border-red-900/20"
                       onClick={async () => {
                         if (confirm('Cancelar este agendamento?')) {
                           try {
@@ -793,7 +793,7 @@ export default function Agenda() {
               </div>
 
               <div className="flex flex-col gap-3">
-                 <Button className="h-14 bg-[#25D366] hover:bg-[#25D366]/90 border-none text-white" onClick={() => {
+                 <Button className="min-h-14 py-1.5 bg-[#25D366] hover:bg-[#25D366]/90 border-none text-white" onClick={() => {
                    if (!openWhatsApp(whatsappPrompt.phone, whatsappPrompt.message)) {
                      setToast({ message: 'Telefone inválido no cadastro. Corrija o número para enviar.', type: 'error' });
                    }
@@ -803,13 +803,13 @@ export default function Agenda() {
                     Abrir no WhatsApp
                  </Button>
                  <div className="grid grid-cols-2 gap-3">
-                    <Button variant="secondary" className="h-12 border-white/5 bg-white/5" onClick={() => {
+                    <Button variant="secondary" className="min-h-12 py-1.5 border-white/5 bg-white/5" onClick={() => {
                         navigator.clipboard.writeText(whatsappPrompt.message);
                         setToast({ message: "Mensagem copiada!", type: 'success' });
                     }}>
                        Copiar Texto
                     </Button>
-                    <Button variant="secondary" className="h-12 border-none" onClick={() => setWhatsappPrompt(null)}>
+                    <Button variant="secondary" className="min-h-12 py-1.5 border-none" onClick={() => setWhatsappPrompt(null)}>
                        Cancelar
                     </Button>
                  </div>
