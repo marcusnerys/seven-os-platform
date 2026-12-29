@@ -136,7 +136,8 @@ r = await le(() => sse(L + '\n["2026-12-03","Rabisco","??","d","Outros"]')); ok(
 r = await le(() => sse('[' + [L, L].join('\n').split('\n').join(',\n') + ']')); ok('lista de listas nao perde a primeira nem a ultima', r.transacoes?.length === 4 && !r.erro, r)
 r = await le(() => sse('[' + L.split('\n').join(',') + ']')); ok('tudo numa linha so', r.transacoes?.length === 2 && !r.erro, r)
 r = await le(() => sse(L + '\n["2026-12-03","PIX",150,50,"r","Vendas"]')); ok('virgula sem aspas nao vira despesa', r.transacoes?.length === 2 && !!r.erro, r)
-r = await le(() => sse(L + '\n["2026-12-03","PIX",1.234,"r","Vendas"]')); ok('milhar sem aspas avisa', r.transacoes?.length === 2 && !!r.erro, r)
+for (const v of ['1.234', '1.500', '150,00', '150,0', '1.234,56', '1,234.56']) { r = await le(() => sse(L + `\n["2026-12-03","PIX",${v},"r","Vendas"]`)); ok(`valor ${v} sem aspas avisa`, r.transacoes?.length === 2 && !!r.erro, r) }
+for (const [v, n] of [['1500', 1500], ['1500.5', 1500.5], ['0.99', 0.99], ['"1.500"', 1500], ['"1.500,00"', 1500], ['"R$ 0,50"', 0.5]]) { r = await le(() => sse(`["2026-12-03","PIX",${v},"r","Vendas"]`)); ok(`valor ${v} certo`, r.transacoes?.[0]?.amount === n && !r.erro, r) }
 r = await le(() => sse('["AAAA-MM-DD","Descrição curta",valor,"r","Categoria"]\n' + L + '\n["2026-12-03","Taxa isenta",0.00,"d","Tarifas"]')); ok('taxa zerada nao assusta', r.transacoes?.length === 2 && !r.erro, r)
 r = await le(() => sse('Nada aqui')); ok('sem transacao', r.status === 'erro')
 r = await le(n => n === 1 ? sse('') : sse(L)); ok('resposta vazia tenta o outro modelo', r.status === 'pronto', r)

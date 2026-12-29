@@ -88,8 +88,7 @@ const json = (body: unknown, status = 200) =>
  */
 /** 1234.56, "1.234,56" ou "R$ 50,00": a IA às vezes copia o valor como está no extrato. */
 function lerValor(bruto: unknown): number {
-  // Três casas decimais não é dinheiro: é 1.234 com ponto de milhar. Melhor avisar que gravar 1,23.
-  if (typeof bruto === 'number') return Math.abs(bruto * 100 - Math.round(bruto * 100)) < 1e-6 ? Math.abs(bruto) : NaN;
+  if (typeof bruto === 'number') return Math.abs(bruto);
   let s = String(bruto ?? '').replace(/[^\d.,]/g, '');
   if (s.lastIndexOf(',') > s.lastIndexOf('.')) s = s.replace(/\./g, '').replace(',', '.');
   else if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
@@ -101,6 +100,9 @@ function lerLinha(linha: string): Transacao | null {
   // Resposta em lista de listas: a primeira e a última linha trazem o colchete de fora.
   const limpa = linha.trim().replace(/,$/, '').replace(/^\[\s*\[/, '[').replace(/\]\s*\]$/, ']');
   if (!limpa.startsWith('[') || !limpa.endsWith(']')) return null;
+  // Três casas decimais não é dinheiro: é 1.500 com ponto de milhar. Conferido no
+  // texto, porque como número já virou 1.5. Melhor avisar que gravar R$ 1,50.
+  if (/,\s*-?\d+\.\d{3,}\s*,\s*"[rd]"/.test(limpa)) return null;
   try {
     const campos = JSON.parse(limpa);
     const [date, description, amount, tipo, category] = campos;
@@ -140,7 +142,7 @@ function lerTexto(texto: string): Transacao[] {
 function contarIlegiveis(texto: string): number {
   return texto.split('\n').filter(l => /^\s*\[+\s*"/.test(l) && /\]\s*,?\s*$/.test(l) && !/\]\s*,\s*\[/.test(l) &&
     // Taxa zerada e o modelo do formato repetido não são lançamentos perdidos.
-    !l.includes('AAAA-MM-DD') && !/,\s*"?-?(R\$\s*)?0+([.,]0+)?"?\s*,\s*"[rd]"/.test(l) && lerLinha(l) === null).length;
+    !l.includes('AAAA-MM-DD') && !/^\s*\[+\s*"[^"]*"\s*,\s*"(?:[^"\\]|\\.)*"\s*,\s*"?-?(R\$\s*)?0+([.,]0+)?"?\s*,\s*"[rd]"/.test(l) && lerLinha(l) === null).length;
 }
 
 /** Quantas linhas completas já chegaram (a última pode estar pela metade). */
