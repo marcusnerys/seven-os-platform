@@ -1,12 +1,13 @@
 import React, { useState, useEffect, ChangeEvent } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { GlassCard, Avatar, StatusBadge, Modal, Button, Toast, Input } from '../components/UI';
+import { Avatar, StatusBadge, Modal, Button, Toast, Input, Cabecalho, BotaoIcone } from '../components/UI';
 import { ImportarContatos } from '../components/ImportarContatos';
 import { CobrarPix } from '../components/CobrarPix';
+import { MensagemPronta, type Mensagem } from '../components/MensagemPronta';
 import { podeUsar } from '../lib/permissoes';
-import { Logo } from '../components/Logo';
-import { Search, Plus, Contact, Filter, Heart, ChevronRight, MessageCircle, Phone, Mail, Calendar, TrendingUp, Star as StarIcon, Tag, Trash2, CalendarCheck, QrCode } from 'lucide-react';
-import { cn, escapeICS, formatarTelefoneBR, digitosTelefoneBR } from '../lib/utils';
+import { Search, Plus, Contact, Heart, MessageCircle, Copy, CalendarCheck, QrCode } from 'lucide-react';
+import { cn, dataLocal, digitosTelefoneBR, ehInternacional, escapeICS, formatarTelefoneBR, mostrarTelefone, reais, semAcento } from '../lib/utils';
+import { haQuantoTempo } from '../lib/dia';
 import { useStore, Client } from '../lib/store';
 import { getVertical } from '../lib/vertical';
 import { resolveMessage, openWhatsApp } from '../lib/whatsapp';
@@ -42,6 +43,12 @@ export default function Clients() {
       }
       setIsAddModalOpen(true);
       setModalToOpen(null);
+    } else if (!modalToOpen && modalData?.busca) {
+      // Busca pedida ao assistente de voz.
+      setSearch(modalData.busca);
+      setFilterType('all');
+      setSelectedTag(null);
+      setModalToOpen(null);
     }
   }, [modalToOpen, modalData, setModalToOpen]);
   
@@ -50,7 +57,7 @@ export default function Clients() {
   const [phoneError, setPhoneError] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [toast, setToast] = useState<{ message: string, type: 'success' | 'error' } | null>(null);
-  const [whatsappPrompt, setWhatsappPrompt] = useState<{ phone: string, message: string, title?: string } | null>(null);
+  const [whatsappPrompt, setWhatsappPrompt] = useState<Mensagem | null>(null);
 
   const syncBirthdayToCalendar = (client: Client) => {
     if (!client.birthDate) {
@@ -94,9 +101,12 @@ export default function Clients() {
     setToast({ message: `Aniversário de ${client.name} exportado!`, type: 'success' });
   };
 
-  const triggerAutomation = (type: string, clientData: any) => {
+  // `pedido`: a pessoa tocou no botão, então precisa saber por que não abriu.
+  const triggerAutomation = (type: string, clientData: any, pedido = false) => {
+    const semEnvio = (message: string) => { if (pedido) setToast({ message, type: 'error' }); };
     const template = automationTemplates.find(t => t.type === type && t.isActive);
-    if (!template) return;
+    if (!template) return semEnvio('Essa mensagem está desligada. Ligue em Mais, Mensagens.');
+    if (!clientData.phone) return semEnvio(`${clientData.name} não tem um telefone válido.`);
 
     const message = resolveMessage(template.message, {
       nome: clientData.name,
@@ -108,33 +118,28 @@ export default function Clients() {
 
   // Get all unique tags from clients
   const allTags = Array.from(new Set(clients.flatMap(c => c.tags || [])));
-  const clientFallback = (name: string) => name.split(' ').map(n => n[0]).join('').substring(0, 2);
 
-  // Número colado com +55 era lido com o 55 como DDD e perdia o último
-  // dígito, passando na validação com um número que não existe.
-  const formatPhone = formatarTelefoneBR;
-
-  const isPhoneValid = (phone: string) => {
-    const regex = /^\(\d{2}\) \d{4,5}-\d{4}$/;
-    return regex.test(phone);
-  };
+  const isPhoneValid = (phone: string) => ehInternacional(phone)
+    ? /^\d{8,15}$/.test(phone.replace(/\D/g, '').replace(/^00/, ''))
+    : /^\(\d{2}\) \d{4,5}-\d{4}$/.test(phone);
+  // Contato importado pode não ter telefone, ou ter um incompleto. Isso não
+  // impede de corrigir o nome ou pôr o aniversário: só se confere o que mudou.
+  const telefoneOriginal = editingClient ? mostrarTelefone(editingClient.phone) : null;
+  const telefoneServe = (phone: string) => phone === telefoneOriginal || (!phone && !!editingClient) || isPhoneValid(phone);
+  const podeSalvar = !!newClient.name.trim() && (!!editingClient || !!newClient.phone);
 
   const handlePhoneChange = (e: ChangeEvent<HTMLInputElement>) => {
-    const formatted = formatPhone(e.target.value);
+    const formatted = formatarTelefoneBR(e.target.value);
     setNewClient({ ...newClient, phone: formatted });
-    if (formatted.length > 0) {
-      setPhoneError(!isPhoneValid(formatted));
-    } else {
-      setPhoneError(false);
-    }
+    setPhoneError(formatted.length > 0 && !telefoneServe(formatted));
   };
 
   const handleAddClient = async () => {
-    if (!newClient.name || !newClient.phone) return;
-    
-    if (!isPhoneValid(newClient.phone)) {
+    if (!podeSalvar) return;
+
+    if (!telefoneServe(newClient.phone)) {
       setPhoneError(true);
-      setToast({ message: "Formato de telefone inválido", type: 'error' });
+      setToast({ message: 'Confira o telefone: faltam ou sobram números.', type: 'error' });
       return;
     }
 
@@ -142,7 +147,7 @@ export default function Clients() {
     try {
       if (editingClient) {
         await updateClient(editingClient.id, {
-          name: newClient.name,
+          name: newClient.name.trim(),
           phone: newClient.phone,
           email: newClient.email || '',
           birthDate: newClient.birthDate || '',
@@ -151,7 +156,7 @@ export default function Clients() {
         setToast({ message: `${vertical.clientNoun} atualizad${fem ? 'a' : 'o'}`, type: 'success' });
       } else {
         await addClient({
-          name: newClient.name,
+          name: newClient.name.trim(),
           phone: newClient.phone,
           email: newClient.email || '',
           birthDate: newClient.birthDate || '',
@@ -187,195 +192,142 @@ export default function Clients() {
     ? (clients.find(c => c.id === selectedClient.id)?.isFavorite ?? selectedClient.isFavorite)
     : false;
 
+  // A etiqueta some da lista junto com a última pessoa que a tinha. Presa no
+  // filtro, escondia todo mundo sem nada marcado na tela.
+  const etiqueta = selectedTag && allTags.includes(selectedTag) ? selectedTag : null;
+  const nomeBuscado = semAcento(search);
+  const telefoneBuscado = digitosTelefoneBR(search);
   const filteredClients = clients.filter(c => {
     // Telefone compara só dígitos: quem digitava "11999998888" não achava
     // "(11) 99999-8888".
-    const digitosBusca = search.replace(/\D/g, '');
-    const matchesSearch = c.name.toLowerCase().includes(search.toLowerCase()) ||
-      (digitosBusca.length >= 3 && digitosTelefoneBR(c.phone).includes(digitosTelefoneBR(digitosBusca)));
+    const matchesSearch = semAcento(c.name).includes(nomeBuscado) ||
+      (telefoneBuscado.length >= 3 && digitosTelefoneBR(c.phone).includes(telefoneBuscado));
     const matchesFilter = 
       filterType === 'all' ? true :
       filterType === 'favorite' ? c.isFavorite :
       filterType === 'vip' ? c.isVIP : true;
     
-    const matchesTag = selectedTag ? c.tags?.includes(selectedTag) : true;
+    const matchesTag = etiqueta ? c.tags?.includes(etiqueta) : true;
     
     return matchesSearch && matchesFilter && matchesTag;
   });
 
   return (
-    <div className="flex flex-col h-full overflow-x-hidden overflow-y-auto hide-scrollbar">
-      <div className="p-6 pb-2 shrink-0">
-        <div className="flex flex-wrap items-center justify-between gap-2 mb-2 mt-4">
-          <Logo size="sm" />
-          <h1 className="text-[18px] font-bold tracking-tightest uppercase text-ios-text-secondary opacity-40">{vertical.clientNounPlural}</h1>
+    <div className="relative h-full mx-auto max-w-2xl">
+    <div className="flex flex-col h-full overflow-x-hidden overflow-y-auto hide-scrollbar mx-auto max-w-2xl">
+      <div className="px-5 shrink-0">
+        <Cabecalho titulo={vertical.clientNounPlural} apoio={clients.length > 0 ? `${clients.length} ${clients.length === 1 ? 'pessoa' : 'pessoas'}` : undefined}>
+          {podeEditar && (
+            <button type="button" onClick={() => setIsImportarOpen(true)} aria-label="Importar contatos do celular" className="min-h-11 px-3 rounded-xl bg-white/8 text-[15px] font-medium text-ios-text-primary flex items-center gap-2">
+              <Contact size={18} className="text-ios-text-secondary" /> Importar
+            </button>
+          )}
+        </Cabecalho>
+
+        <div className="relative">
+          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-ios-text-secondary z-10" size={18} />
+          <Input
+            type="search"
+            placeholder="Nome ou telefone"
+            aria-label={`Buscar ${vertical.clientNounPlural.toLowerCase()}`}
+            className="pl-11 border-transparent"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
         </div>
 
-        {/* Busca e importação da agenda do celular lado a lado. */}
-        <div className="flex flex-wrap gap-2 mb-4 shrink-0">
-          <div className="relative flex-1 min-w-[160px]">
-            <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-ios-text-secondary opacity-40 z-10" size={16} />
-            <Input
-              placeholder={`Buscar ${vertical.clientNounPlural.toLowerCase()}...`}
-              className="pl-11 h-11 text-[13px]"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-          </div>
-          {podeEditar && <button
-            type="button"
-            onClick={() => setIsImportarOpen(true)}
-            aria-label="Importar contatos do celular"
-            className="min-h-11 py-1.5 px-3 rounded-xl bg-white/5 border border-white/10 text-ios-gold flex items-center gap-1.5 text-[12px] font-semibold shrink-0"
-          >
-            <Contact size={16} /> Importar
-          </button>}
-        </div>
-
-        {/* Filter Chips */}
-        <div className="flex items-center gap-2 mb-6 overflow-x-auto hide-scrollbar -mx-6 px-6 shrink-0">
+        <div className="flex items-center gap-2 py-3 overflow-x-auto hide-scrollbar -mx-5 px-5">
           {[
             { id: 'all', label: 'Todos' },
-            { id: 'favorite', label: fem ? 'Favoritas' : 'Favoritos', icon: Heart },
-            { id: 'vip', label: 'VIPs', icon: StarIcon },
-          ].map((f) => {
-            const isActive = filterType === f.id;
-            const Icon = (f as any).icon;
-            return (
-              <button
-                key={f.id}
-                onClick={() => setFilterType(f.id as any)}
-                className={cn(
-                  "flex items-center gap-1.5 px-4 py-2 rounded-full text-[11px] font-bold uppercase tracking-wider transition-all whitespace-nowrap",
-                  isActive 
-                    ? "bg-ios-gold text-ios-bg shadow-lg shadow-ios-gold/20" 
-                    : "bg-white/5 text-ios-text-secondary border border-white/10"
-                )}
-              >
-                {Icon && <Icon size={12} fill={isActive && f.id === 'favorite' ? 'currentColor' : 'none'} />}
-                {f.label}
-              </button>
-            );
-          })}
-
-          {allTags.length > 0 && <div className="w-[1px] h-4 bg-white/10 mx-1 shrink-0" />}
-
-          {allTags.map((tag) => {
-            const isActive = selectedTag === tag;
-            return (
-              <button
-                key={tag}
-                onClick={() => setSelectedTag(isActive ? null : tag)}
-                className={cn(
-                  "flex items-center gap-1.5 px-4 py-2 rounded-full text-[11px] font-bold uppercase tracking-wider transition-all whitespace-nowrap",
-                  isActive 
-                    ? "bg-[#00E6FF] text-ios-bg shadow-lg shadow-[#00E6FF]/20" 
-                    : "bg-white/5 text-ios-text-secondary border border-white/10"
-                )}
-              >
-                <Tag size={12} />
-                {tag}
-              </button>
-            );
-          })}
+            { id: 'favorite', label: fem ? 'Favoritas' : 'Favoritos' },
+            { id: 'vip', label: 'VIP' },
+          ].map(f => (
+            <button
+              key={f.id}
+              type="button"
+              aria-pressed={filterType === f.id && (f.id !== 'all' || !etiqueta)}
+              onClick={() => { setFilterType(f.id as any); if (f.id === 'all') setSelectedTag(null); }}
+              className={cn('min-h-10 px-4 rounded-full text-[15px] font-medium whitespace-nowrap', filterType === f.id && (f.id !== 'all' || !etiqueta) ? 'bg-ios-text-primary text-ios-bg' : 'bg-white/8 text-ios-text-secondary')}
+            >
+              {f.id === 'all' && fem ? 'Todas' : f.label}
+            </button>
+          ))}
+          {allTags.map(tag => (
+            <button
+              key={tag}
+              type="button"
+              aria-pressed={etiqueta === tag}
+              onClick={() => setSelectedTag(etiqueta === tag ? null : tag)}
+              className={cn('min-h-10 px-4 rounded-full text-[15px] font-medium whitespace-nowrap', etiqueta === tag ? 'bg-ios-text-primary text-ios-bg' : 'bg-white/8 text-ios-text-secondary')}
+            >
+              {tag}
+            </button>
+          ))}
         </div>
       </div>
 
-      {/* Client List */}
-      <div className="flex-1 min-h-[240px] overflow-y-auto px-6 pb-12 hide-scrollbar">
-        <div className="flex flex-col gap-1">
-          {filteredClients.map((client) => (
-            <div 
-              key={client.id} 
-              onClick={() => setSelectedClient(client)}
-              className="flex items-center gap-4 py-3 border-b border-white/5 group active:opacity-60 transition-all cursor-pointer hover:bg-white/[0.02] -mx-2 px-2 rounded-xl"
-            >
-              <Avatar fallback={client.name.split(' ').map(n => n[0]).join('')} size="md" />
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center justify-between gap-2 mb-0.5">
-                  <div className="flex items-center gap-2 overflow-hidden">
-                    <h4 className="text-[14px] font-bold tracking-tightest truncate text-white">{client.name}</h4>
-                    {podeEditar && <button 
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        toggleFavorite(client.id).catch(() => {
-                          setToast({ message: 'Não foi possível favoritar. Verifique a conexão.', type: 'error' });
-                        });
-                      }}
-                      className="p-1 -m-1 group/heart active:scale-125 transition-transform shrink-0"
-                    >
-                      <Heart 
-                        size={14} 
-                        className={cn(
-                          "transition-colors",
-                          client.isFavorite ? "text-ios-gold fill-ios-gold" : "text-white/20 group-hover/heart:text-white/40"
-                        )} 
-                      />
-                    </button>}
-                  </div>
-                  {client.isVIP ? (
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <StatusBadge label="VIP" variant="vip" />
-                      <StarIcon size={12} className="text-ios-gold fill-ios-gold shadow-[0_0_8px_rgba(230,192,139,0.5)]" />
-                    </div>
-                  ) : (
-                    <StatusBadge label={vertical.clientNoun} variant="default" />
-                  )}
-                </div>
-                <div className="flex flex-wrap items-center gap-1.5 mt-1">
-                   <p className="text-[11px] text-ios-text-secondary font-medium tracking-tight opacity-60">Última visita: {client.lastVisit || 'Nunca'}</p>
-                   {client.isFavorite && <div className="w-1 h-1 rounded-full bg-ios-gold shadow-[0_0_5px_rgba(230,192,139,0.5)]" />}
-                   {client.tags?.slice(0, 2).map((tag, i) => (
-                     <span key={i} className="px-1.5 py-0.5 rounded-sm bg-white/5 text-[9px] uppercase font-bold text-ios-text-secondary border border-white/5">
-                       {tag}
-                     </span>
-                   ))}
-                </div>
-              </div>
-              <ChevronRight size={14} className="text-ios-text-secondary opacity-30 group-hover:opacity-100 transition-opacity" />
-            </div>
-          ))}
-          {filteredClients.length === 0 && (
-            <div className="text-center py-16 flex flex-col items-center gap-4">
-              {clients.length === 0 ? (
-                <>
-                  <div className="w-16 h-16 rounded-2xl bg-white/5 flex items-center justify-center opacity-30">
-                    <Plus size={32} />
-                  </div>
-                  <div className="opacity-40">
-                    <p className="text-[14px] font-bold text-white mb-1">{nenhum} {cliente} ainda</p>
-                    <p className="text-[11px] text-white/50 leading-relaxed">Toque no <span className="text-ios-gold">+</span> para cadastrar<br />{fem ? 'sua' : 'seu'} {primeiro} {cliente}</p>
-                  </div>
-                  {podeEditar && <button
-                    type="button"
-                    onClick={() => setIsImportarOpen(true)}
-                    className="mt-2 min-h-11 py-1.5 px-5 rounded-2xl bg-ios-gold text-[#111214] text-[13px] font-bold flex items-center gap-2"
+      <div className="flex-1 min-h-[240px] overflow-y-auto px-5 pb-28 hide-scrollbar">
+        <div className="flex flex-col">
+          {filteredClients.map(client => {
+            const visita = haQuantoTempo(client.lastVisit, dataLocal());
+            return (
+              <div key={client.id} className="flex items-center border-b border-ios-border last:border-0">
+                <button type="button" onClick={() => setSelectedClient(client)} className="flex-1 min-w-0 flex items-center gap-3 py-3 text-left active:opacity-70">
+                  <Avatar fallback={client.name} size="md" />
+                  <span className="flex-1 min-w-0">
+                    <span className="flex items-center gap-1.5">
+                      <span className="text-[16px] font-semibold text-ios-text-primary truncate">{client.name}</span>
+                      {client.isVIP && <StatusBadge label="VIP" variant="vip" />}
+                    </span>
+                    <span className="block text-[14px] text-ios-text-secondary truncate">
+                      {visita ? `Veio ${visita.includes('/') ? `em ${visita}` : visita}` : 'Ainda não veio'}
+                      {client.tags?.length ? ` · ${client.tags.slice(0, 2).join(', ')}` : ''}
+                    </span>
+                  </span>
+                </button>
+                {podeEditar && (
+                  <BotaoIcone
+                    rotulo={client.isFavorite ? `Tirar ${client.name} dos favoritos` : `Favoritar ${client.name}`}
+                    aria-pressed={client.isFavorite}
+                    onClick={() => toggleFavorite(client.id).catch(() => {
+                      setToast({ message: 'Não foi possível favoritar. Verifique a conexão.', type: 'error' });
+                    })}
+                    className="-mr-2.5"
                   >
-                    <Contact size={16} /> Trazer da agenda do celular
-                  </button>}
-                </>
-              ) : (
-                <>
-                  <Search size={40} className="opacity-20" />
-                  <p className="text-[11px] font-bold uppercase tracking-widest opacity-20">{nenhum} {cliente} encontrad{fem ? 'a' : 'o'}</p>
-                </>
-              )}
-            </div>
+                    <Heart size={19} className={client.isFavorite ? 'text-ios-gold fill-current' : 'text-ios-text-secondary'} />
+                  </BotaoIcone>
+                )}
+              </div>
+            );
+          })}
+          {filteredClients.length === 0 && (
+            clients.length === 0 ? (
+              <div className="py-8 flex flex-col items-start gap-4">
+                <p className="text-[17px] leading-[1.41] text-ios-text-primary max-w-[34ch]">{nenhum} {cliente} ainda.{podeEditar && ` Traga os contatos do celular ou toque no + para cadastrar ${fem ? 'a primeira' : 'o primeiro'}.`}</p>
+                {podeEditar && <Button onClick={() => setIsImportarOpen(true)}><Contact size={18} /> Trazer da agenda do celular</Button>}
+              </div>
+            ) : (
+              <p className="py-8 text-[16px] text-ios-text-secondary">{nenhum} {cliente} {search ? `com "${search}"` : 'neste filtro'}.</p>
+            )
           )}
         </div>
       </div>
+    </div>
 
       {podeEditar && <button
+        type="button"
+        aria-label={`Cadastrar ${cliente}`}
         onClick={() => {
           // Cancelar uma edição deixava o formulário preenchido: o "+"
           // abria "Novo cliente" com o nome e o telefone de outra pessoa.
+          setPhoneError(false);
           setEditingClient(null);
           setNewClient({ name: '', phone: '', email: '', tags: '', birthDate: '' });
           setIsAddModalOpen(true);
         }}
-        className="absolute bottom-6 right-6 w-12 h-12 rounded-full bg-ios-gold flex items-center justify-center text-ios-bg shadow-[0_10px_20px_rgba(230,192,139,0.3)] active:scale-95 transition-transform z-30"
+        className="absolute bottom-4 right-4 w-14 h-14 rounded-full bg-ios-gold flex items-center justify-center text-sobre-destaque shadow-lg active:scale-95 transition-transform z-30"
       >
-        <Plus size={24} strokeWidth={2.5} />
+        <Plus size={26} strokeWidth={2.4} />
       </button>}
 
       {cobrando && <CobrarPix cliente={cobrando} aoFechar={() => setCobrando(null)} />}
@@ -433,11 +385,12 @@ export default function Clients() {
                   {podeEditar && <Button variant="secondary" className="flex-1 min-h-14 py-1.5" onClick={() => {
                     setNewClient({
                       name: selectedClient.name,
-                      phone: selectedClient.phone,
+                      phone: mostrarTelefone(selectedClient.phone),
                       email: selectedClient.email || '',
                       tags: selectedClient.tags?.join(', ') || '',
                       birthDate: selectedClient.birthDate || ''
                     });
+                    setPhoneError(false);
                     setEditingClient(selectedClient);
                     setSelectedClient(null);
                     setIsAddModalOpen(true);
@@ -446,7 +399,7 @@ export default function Clients() {
                   </Button>}
                   {podeExcluir && <Button
                     variant="secondary" 
-                    className="flex-1 text-red-100 hover:text-red-400 border border-red-900/20 min-h-14 py-1.5"
+                    className="flex-1 text-perigo min-h-14 py-1.5"
                     onClick={async () => {
                       if (!confirm(`Excluir ${selectedClient.name}?`)) return;
                       // Sem await a falha sumia: o perfil fechava e a pessoa
@@ -466,120 +419,58 @@ export default function Clients() {
               </div>
             }
           >
-            <div className="flex flex-col gap-6">
-              <div className="flex flex-col items-center gap-3">
-                <Avatar fallback={clientFallback(selectedClient.name)} size="lg" />
-                <div className="text-center">
-                  <h3 className="text-[20px] font-bold text-white">{selectedClient.name}</h3>
-                  <div className="flex items-center justify-center gap-2 mt-1">
-                    {selectedClient.isVIP && (
-                      <div className="flex items-center gap-1.5 px-3 py-1 bg-ios-gold/10 border border-ios-gold/20 rounded-full mb-1">
-                        <StarIcon size={14} className="text-ios-gold fill-ios-gold shadow-[0_0_10px_rgba(230,192,139,0.3)]" />
-                        <span className="text-[10px] font-black uppercase text-ios-gold tracking-[1.5px]">CLIENTE VIP</span>
-                      </div>
-                    )}
-                    {!selectedClient.isVIP && (
-                      <div className="flex items-center gap-2">
-                        <span className="text-[13px] text-ios-text-secondary">{selectedClient.phone}</span>
-                        <button 
-                          onClick={() => {
-                            navigator.clipboard.writeText(selectedClient.phone);
-                            setToast({ message: "Número copiado!", type: 'success' });
-                          }}
-                          className="p-1 text-ios-text-secondary hover:text-white active:scale-75 transition-all"
-                        >
-                          <Phone size={12} className="opacity-50" />
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                  {selectedClient.isVIP && (
-                    <div className="flex items-center justify-center gap-2 mt-1">
-                      <span className="text-[13px] text-ios-text-secondary">{selectedClient.phone}</span>
-                        <button 
-                          onClick={() => {
-                            navigator.clipboard.writeText(selectedClient.phone);
-                            setToast({ message: "Número copiado!", type: 'success' });
-                          }}
-                          className="p-1 text-ios-text-secondary hover:text-white active:scale-75 transition-all"
-                        >
-                          <Phone size={12} className="opacity-50" />
-                        </button>
-                    </div>
-                  )}
+            <div className="flex flex-col gap-5">
+              <div className="flex items-center gap-4">
+                <Avatar fallback={selectedClient.name} size="lg" />
+                <div className="flex-1 min-w-0">
+                  <h3 className="text-[20px] leading-[1.20] font-bold text-ios-text-primary">{selectedClient.name}</h3>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard.writeText(selectedClient.phone);
+                      setToast({ message: 'Número copiado', type: 'success' });
+                    }}
+                    aria-label={`Copiar o número ${selectedClient.phone}`}
+                    className="min-h-11 -my-1.5 flex items-center gap-2 text-[16px] tabular-nums text-ios-text-secondary"
+                  >
+                    {selectedClient.phone ? mostrarTelefone(selectedClient.phone) : 'Sem telefone'} {selectedClient.phone && <Copy size={15} />}
+                  </button>
                 </div>
+                {selectedClient.isVIP && <StatusBadge label="VIP" variant="vip" />}
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
-                <GlassCard className="p-4 flex flex-col gap-1 bg-white/5 border-none">
-                  <span className="text-[10px] text-ios-text-secondary font-bold uppercase tracking-wider">Total Gasto</span>
-                  <span className="text-[16px] font-bold text-ios-gold">R$ {(selectedClient.spent || 0).toFixed(2)}</span>
-                </GlassCard>
-                <GlassCard className="p-4 flex flex-col gap-1 bg-white/5 border-none">
-                  <span className="text-[10px] text-ios-text-secondary font-bold uppercase tracking-wider">Visitas</span>
-                  <span className="text-[16px] font-bold text-white">{selectedClient.visits || 0}</span>
-                </GlassCard>
-              </div>
+              <dl className="flex flex-wrap gap-x-8 gap-y-3">
+                {([['Já gastou', reais(selectedClient.spent)], ['Visitas', String(selectedClient.visits || 0)], ['Última', haQuantoTempo(selectedClient.lastVisit, dataLocal()) || 'nenhuma']] as const).map(([rotulo, valor]) => (
+                  <div key={rotulo}>
+                    <dt className="text-[14px] text-ios-text-secondary">{rotulo}</dt>
+                    <dd className="text-[20px] font-semibold tabular-nums text-ios-text-primary">{valor}</dd>
+                  </div>
+                ))}
+              </dl>
 
-               <div className="flex flex-col gap-3">
-                <h4 className="text-[12px] font-bold text-ios-text-secondary uppercase">Ações de Relacionamento</h4>
-                <div className="grid grid-cols-2 gap-3">
-                   <Button 
-                     variant="secondary" 
-                     className="px-2 min-h-12 py-1.5 bg-ios-gold/10 border-ios-gold/20 text-ios-gold"
-                     onClick={() => triggerAutomation('welcome', selectedClient)}
-                   >
-                      <StarIcon size={18} className="mr-1" />
-                      Boas-vindas
-                   </Button>
-                   <Button 
-                     variant="secondary" 
-                     className="px-2 min-h-12 py-1.5 bg-ios-cyan/5 border-ios-cyan/10 text-ios-cyan"
-                     onClick={() => openWhatsApp(selectedClient.phone, resolveMessage("Olá, {{nome}}! ✨", { nome: selectedClient.name }))}
-                   >
-                      <MessageCircle size={18} />
-                      Conversar
-                   </Button>
-                </div>
-              </div>
+              <dl className="text-[16px] divide-y divide-ios-border">
+                {([
+                  ['E-mail', selectedClient.email],
+                  ['Aniversário', selectedClient.birthDate?.split('-').reverse().join('/')],
+                  ['Etiquetas', selectedClient.tags?.join(', ')],
+                ] as const).filter(([, v]) => v).map(([rotulo, valor]) => (
+                  <div key={rotulo} className="flex flex-wrap justify-between gap-x-4 py-2.5">
+                    <dt className="text-ios-text-secondary">{rotulo}</dt>
+                    <dd className="text-ios-text-primary font-medium ml-auto text-right">{valor}</dd>
+                  </div>
+                ))}
+              </dl>
 
-              <div className="flex flex-col gap-3">
-                <h4 className="text-[12px] font-bold text-ios-text-secondary uppercase">Informações</h4>
-                <div className="flex flex-col gap-2">
-                  <div className="flex items-center justify-between p-3 rounded-xl bg-white/5 border border-white/5">
-                    <div className="flex items-center gap-3">
-                      <Mail size={16} className="text-ios-gold opacity-50" />
-                      <span className="text-sm text-white/80">{selectedClient.email || 'Não informado'}</span>
-                    </div>
-                  </div>
-                  <div className="flex items-center justify-between p-3 rounded-xl bg-white/5 border border-white/5">
-                    <div className="flex items-center gap-3">
-                      <Calendar size={16} className="text-ios-gold opacity-50" />
-                      <span className="text-sm text-white/80">{selectedClient.birthDate ? selectedClient.birthDate.split('-').reverse().join('/') : 'Aniversário não informado'}</span>
-                    </div>
-                  </div>
-                  <div className="flex flex-col gap-2 p-3 rounded-xl bg-white/5 border border-white/5">
-                    <div className="flex items-center gap-3 mb-1">
-                      <Tag size={16} className="text-ios-gold opacity-50" />
-                      <span className="text-sm text-white/80">Categorias</span>
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                      {selectedClient.tags?.map(t => (
-                        <StatusBadge key={t} label={t} variant="ios" />
-                      )) || <span className="text-[11px] text-white/40">Nenhuma tag</span>}
-                    </div>
-                  </div>
-                </div>
-              </div>
+              <Button variant="secondary" onClick={() => triggerAutomation('welcome', selectedClient, true)}>Mandar boas-vindas</Button>
 
               {selectedClient.birthDate && (
                 <Button
                   variant="secondary"
-                  className="w-full min-h-12 py-1.5 bg-ios-gold/5 border-ios-gold/20 text-ios-gold gap-2"
+                  className="w-full"
                   onClick={() => syncBirthdayToCalendar(selectedClient)}
                 >
                   <CalendarCheck size={18} />
-                  Sincronizar Aniversário com Agenda
+                  Pôr aniversário no calendário
                 </Button>
               )}
             </div>
@@ -590,6 +481,8 @@ export default function Clients() {
           <Modal 
             isOpen={isAddModalOpen} 
             onClose={() => {
+              // Fechar no meio da gravação escondia o erro e perdia o que foi digitado.
+              if (isSubmitting) return;
               setIsAddModalOpen(false);
               setEditingClient(null);
               setNewClient({ name: '', phone: '', email: '', tags: '', birthDate: '' });
@@ -597,7 +490,7 @@ export default function Clients() {
             title={editingClient ? `Editar ${vertical.clientNoun}` : `${fem ? 'Nova' : 'Novo'} ${vertical.clientNoun}`}
             footer={
               <div className="grid grid-cols-2 gap-3">
-                <Button variant="secondary" onClick={() => {
+                <Button variant="secondary" disabled={isSubmitting} onClick={() => {
                   setIsAddModalOpen(false);
                   setEditingClient(null);
                   setNewClient({ name: '', phone: '', email: '', tags: '', birthDate: '' });
@@ -607,7 +500,7 @@ export default function Clients() {
                 <Button 
                   onClick={handleAddClient} 
                   loading={isSubmitting}
-                  disabled={!newClient.name || !newClient.phone}
+                  disabled={!podeSalvar}
                 >
                   {editingClient ? "Atualizar" : "Salvar"}
                 </Button>
@@ -616,7 +509,7 @@ export default function Clients() {
           >
             <div className="flex flex-col gap-4">
               <div className="flex flex-col gap-1">
-                <label className="text-[10px] font-bold text-ios-text-secondary uppercase px-1">Nome Completo</label>
+                <label className="text-[13px] font-medium text-ios-text-secondary px-1">Nome completo</label>
                 <Input 
                   placeholder="Ex: Mariana Costa"
                   value={newClient.name}
@@ -625,40 +518,40 @@ export default function Clients() {
               </div>
               <div className="flex flex-col gap-1">
                 <div className="flex items-center justify-between px-1">
-                  <label className="text-[10px] font-bold text-ios-text-secondary uppercase">Telefone</label>
-                  {phoneError && <span className="text-[9px] text-red-400 font-bold uppercase">Formato inválido</span>}
+                  <label className="text-[13px] font-medium text-ios-text-secondary">Telefone</label>
+                  {phoneError && <span className="text-[13px] text-perigo font-medium">Formato inválido</span>}
                 </div>
                 <input 
                   placeholder="(11) 99999-9999"
                   className={cn(
-                    "bg-white/5 border rounded-xl px-4 py-3 text-white focus:outline-none transition-colors",
+                    "bg-white/5 border rounded-xl px-4 py-3 text-ios-text-primary text-[16px] focus:outline-none transition-colors",
                     phoneError ? "border-red-500/50 focus:border-red-500" : "border-white/10 focus:border-ios-gold/50"
                   )}
                   value={newClient.phone}
                   onChange={handlePhoneChange}
-                  maxLength={15}
+                  type="tel"
                 />
               </div>
               <div className="flex flex-col gap-1">
-                <label className="text-[10px] font-bold text-ios-text-secondary uppercase px-1">Email (Opcional)</label>
+                <label className="text-[13px] font-medium text-ios-text-secondary px-1">E-mail (opcional)</label>
                 <input 
                   placeholder="mariana@email.com"
-                  className="bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-ios-gold/50"
+                  className="bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-ios-text-primary text-[16px] focus:outline-none focus:border-ios-gold/50"
                   value={newClient.email}
                   onChange={e => setNewClient({ ...newClient, email: e.target.value })}
                 />
               </div>
               <div className="flex flex-col gap-1">
-                <label className="text-[10px] font-bold text-ios-text-secondary uppercase px-1">Data de Nascimento</label>
+                <label className="text-[13px] font-medium text-ios-text-secondary px-1">Data de nascimento</label>
                 <input 
                   type="date"
-                  className="bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-ios-gold/50 appearance-none"
+                  className="bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-ios-text-primary text-[16px] focus:outline-none focus:border-ios-gold/50 appearance-none"
                   value={newClient.birthDate}
                   onChange={e => setNewClient({ ...newClient, birthDate: e.target.value })}
                 />
               </div>
               <div className="flex flex-col gap-1">
-                <label className="text-[10px] font-bold text-ios-text-secondary uppercase px-1">Tags (Separadas por vírgula)</label>
+                <label className="text-[13px] font-medium text-ios-text-secondary px-1">Etiquetas, separadas por vírgula</label>
                 <Input 
                   placeholder="Ex: Frequente, Indicação"
                   value={newClient.tags}
@@ -671,54 +564,7 @@ export default function Clients() {
       </AnimatePresence>
 
       <AnimatePresence>
-        {whatsappPrompt && (
-          <Modal
-            isOpen={!!whatsappPrompt}
-            onClose={() => setWhatsappPrompt(null)}
-            title="Automação WhatsApp"
-          >
-            <div className="flex flex-col gap-6">
-              <div className="flex flex-col items-center gap-4 text-center">
-                <div className="w-16 h-16 rounded-full bg-ios-gold/10 flex items-center justify-center text-ios-gold">
-                   <MessageCircle size={32} />
-                </div>
-                <div>
-                   <h3 className="text-[20px] font-bold text-white tracking-tight">Enviar {whatsappPrompt.title}?</h3>
-                   <p className="text-[14px] text-ios-text-secondary mt-1">
-                     Enviando para o número {whatsappPrompt.phone}
-                   </p>
-                </div>
-              </div>
-
-              <div className="p-5 bg-white/5 border border-white/5 rounded-2xl">
-                 <p className="text-[14px] text-white/80 italic leading-relaxed whitespace-pre-wrap">
-                   "{whatsappPrompt.message}"
-                 </p>
-              </div>
-
-              <div className="flex flex-col gap-3">
-                 <Button className="min-h-14 py-1.5 bg-[#25D366] hover:bg-[#25D366]/90 border-none text-white font-bold" onClick={() => {
-                   openWhatsApp(whatsappPrompt.phone, whatsappPrompt.message);
-                   setWhatsappPrompt(null);
-                 }}>
-                    <MessageCircle size={20} className="mr-2" />
-                    Abrir no WhatsApp
-                 </Button>
-                 <div className="grid grid-cols-2 gap-3">
-                    <Button variant="secondary" className="min-h-12 py-1.5 border-white/5 bg-white/5" onClick={() => {
-                        navigator.clipboard.writeText(whatsappPrompt.message);
-                        setToast({ message: "Mensagem copiada!", type: 'success' });
-                    }}>
-                       Copiar Texto
-                    </Button>
-                    <Button variant="secondary" className="min-h-12 py-1.5 border-none" onClick={() => setWhatsappPrompt(null)}>
-                       Cancelar
-                    </Button>
-                 </div>
-              </div>
-            </div>
-          </Modal>
-        )}
+        {whatsappPrompt && <MensagemPronta mensagem={whatsappPrompt} aoFechar={() => setWhatsappPrompt(null)} />}
       </AnimatePresence>
 
       <Toast 

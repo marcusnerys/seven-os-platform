@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { GlassCard, Avatar, StatusBadge, Button, Toast, Modal } from '../components/UI';
+import { Avatar, Button, Toast, Modal, Cabecalho } from '../components/UI';
 import { Logo } from '../components/Logo';
 import {
   Settings,
@@ -19,7 +19,7 @@ import {
   Users,
   CalendarDays
 } from 'lucide-react';
-import { cn } from '../lib/utils';
+import { cn, reais } from '../lib/utils';
 import { applyTheme } from '../components/ThemeOnboarding';
 import { ImportarContatos } from '../components/ImportarContatos';
 import { SincronizarCalendario } from '../components/SincronizarCalendario';
@@ -34,6 +34,7 @@ import { podeUsar } from '../lib/permissoes';
 
 import { supabase } from '../lib/supabase';
 import { useStore, TAMANHO_MAXIMO_FOTO, ERRO_FORMATO_FOTO } from '../lib/store';
+import { lerPreco } from '../lib/pix';
 import { getVertical } from '../lib/vertical';
 
 const ACCENT_COLORS = [
@@ -53,7 +54,9 @@ export default function More() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const services = useStore(state => state.services);
   const addService = useStore(state => state.addService);
+  const updateService = useStore(state => state.updateService);
   const deleteService = useStore(state => state.deleteService);
+  const configLoaded = useStore(state => state.configLoaded);
   const settings = useStore(state => state.settings);
   const updateSettings = useStore(state => state.updateSettings);
   const papel = useStore(state => state.papel);
@@ -114,7 +117,9 @@ export default function More() {
 
   // Preço como texto: com número, campo vazio virava 0 e o serviço era
   // salvo a R$ 0 sem aviso — e a reserva online passava a gravar R$ 0.
-  const [newService, setNewService] = useState({ name: '', price: '', duration: 60 });
+  const servicoVazio = { id: '', name: '', price: '', duration: 60 };
+  const [newService, setNewService] = useState(servicoVazio);
+  const nomeDoServicoRef = useRef<HTMLInputElement>(null);
   const [editSettings, setEditSettings] = useState(settings);
 
   // Só ao abrir o modal. Com [settings] como dependência, qualquer
@@ -123,7 +128,7 @@ export default function More() {
   useEffect(() => {
     if (isSettingsOpen) setEditSettings(settings);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isSettingsOpen]);
+  }, [isSettingsOpen, configLoaded]);
   
   const handleLogout = async () => {
     try {
@@ -149,6 +154,15 @@ export default function More() {
   };
 
   const handleSaveSettings = async () => {
+    if (!configLoaded) {
+      setToast({ message: 'Ainda estou lendo suas configurações. Tente de novo em instantes.', type: 'error' });
+      return;
+    }
+    const nome = editSettings.studioName.trim();
+    if (!nome) {
+      setToast({ message: vertical.hasScheduling ? 'Dê um nome ao negócio: ele aparece nas mensagens e na reserva.' : 'Escreva um nome.', type: 'error' });
+      return;
+    }
     // A chave vai salva já no formato do PIX (CPF sem pontos, celular com +55,
     // e-mail minúsculo). Salvar uma inválida deixava a cobrança dizendo para
     // "cadastrar a chave" sem explicar o que estava errado.
@@ -160,7 +174,7 @@ export default function More() {
     }
     setLoadingAction('save-settings');
     try {
-      await updateSettings({ ...editSettings, pixChave: chave || undefined });
+      await updateSettings({ ...editSettings, studioName: nome, pixChave: chave || undefined });
       setIsSettingsOpen(false);
       setToast({ message: "Configurações salvas com sucesso", type: 'success' });
     } catch (err) {
@@ -177,27 +191,29 @@ export default function More() {
       setToast({ message: 'Dê um nome ao serviço.', type: 'error' });
       return;
     }
-    if (services.some(s => s.name.trim().toLowerCase() === newService.name.trim().toLowerCase())) {
+    if (services.some(s => s.id !== newService.id && s.name.trim().toLowerCase() === newService.name.trim().toLowerCase())) {
       // A reserva pública acha o serviço pelo nome; dois iguais com preços
       // diferentes gravariam o errado (o banco também recusa, migration 0016).
       setToast({ message: 'Já existe um serviço com esse nome.', type: 'error' });
       return;
     }
-    if (newService.price.trim() === '' || !Number.isFinite(Number(newService.price.replace(',', '.'))) || Number(newService.price.replace(',', '.')) < 0) {
+    const preco = lerPreco(newService.price);
+    if (preco === null) {
       setToast({ message: 'Informe um preço válido (pode ser zero).', type: 'error' });
+      return;
+    }
+    if (!(newService.duration > 0)) {
+      setToast({ message: 'A duração precisa ser maior que zero.', type: 'error' });
       return;
     }
     setLoadingAction('add-service');
     try {
-      await addService({
-        name: newService.name.trim(),
-        price: Number(newService.price.replace(',', '.')),
-        duration: newService.duration || 60,
-      });
-      setNewService({ name: '', price: '', duration: 60 });
-      setToast({ message: "Serviço adicionado", type: 'success' });
+      const dados = { name: newService.name.trim(), price: preco, duration: newService.duration };
+      await (newService.id ? updateService(newService.id, dados) : addService(dados));
+      setNewService(servicoVazio);
+      setToast({ message: newService.id ? 'Serviço atualizado' : 'Serviço adicionado', type: 'success' });
     } catch (err) {
-      setToast({ message: "Erro ao adicionar serviço", type: 'error' });
+      setToast({ message: 'Não foi possível salvar o serviço. Tente de novo.', type: 'error' });
     } finally {
       setLoadingAction(null);
     }
@@ -212,21 +228,21 @@ export default function More() {
         // tinha efeito nenhum; importar contatos gravava gente numa tela que
         // essa vertical esconde.
         ...(vertical.hasScheduling && veAgenda ? [
-          { label: vertical.serviceNounPlural, icon: Tag, color: 'text-ios-gold', action: () => setIsServicesOpen(true), badge: services.length.toString() },
-          { label: 'Link de Agendamento', icon: Globe, color: 'text-ios-cyan', action: openInAppBrowser },
+          { label: vertical.serviceNounPlural, icon: Tag, action: () => setIsServicesOpen(true), badge: services.length.toString() },
+          { label: 'Link de agendamento', icon: Globe, action: openInAppBrowser },
         ] : []),
         ...(vertical.hasScheduling && ehDono ? [
-          { label: 'Automação WhatsApp', icon: MessageCircle, color: 'text-ios-gold', action: () => useStore.getState().setActiveTab('automation') },
+          { label: 'Mensagens automáticas', icon: MessageCircle, action: () => useStore.getState().setActiveTab('automation') },
         ] : []),
-        { label: ehDono ? 'Equipe e acessos' : 'Equipe', icon: Users, color: 'text-ios-gold', action: () => setIsEquipeOpen(true) },
+        { label: ehDono ? 'Equipe e acessos' : 'Equipe', icon: Users, action: () => setIsEquipeOpen(true) },
       ]
     },
     {
       title: 'Ferramentas',
       items: [
         ...(vertical.hasScheduling && ehDono ? [
-          { label: 'Importar Contatos do Celular', icon: Users, color: 'text-ios-cyan', action: () => setIsContatosOpen(true) },
-          { label: 'Ligar Agenda ao Calendário do Celular', icon: CalendarDays, color: 'text-ios-gold', action: () => setIsCalendarioOpen(true) },
+          { label: 'Importar contatos do celular', icon: Users, action: () => setIsContatosOpen(true) },
+          { label: 'Ligar ao calendário do celular', icon: CalendarDays, action: () => setIsCalendarioOpen(true) },
         ] : []),
       ]
     },
@@ -234,108 +250,76 @@ export default function More() {
       title: 'Conta',
       items: [
         ...(ehDono ? [
-          { label: `Configurações ${vertical.businessArticle} ${vertical.businessNoun}`, icon: Settings, color: 'text-ios-text-secondary', action: () => setIsSettingsOpen(true) },
-          { label: 'Refazer configuração inicial', icon: RefreshCw, color: 'text-ios-text-secondary', action: () => setHasOnboarded(false) },
+          { label: `Configurações ${vertical.businessArticle} ${vertical.businessNoun}`, icon: Settings, action: () => setIsSettingsOpen(true) },
+          { label: 'Refazer configuração inicial', icon: RefreshCw, action: () => setHasOnboarded(false) },
         ] : []),
-        { label: 'Plano Premium', icon: CreditCard, color: 'text-ios-gold', badge: 'Ativo' },
+        { label: 'Plano', icon: CreditCard, badge: 'Premium, ativo' },
       ]
     },
   ];
 
   return (
-    <div className="flex flex-col h-full overflow-y-auto hide-scrollbar pb-12">
-      <div className="p-6 pb-2 mt-4">
-        <div className="flex items-center justify-between mb-8">
-          <Logo size="sm" />
-          <div className="p-2 -mr-2 text-ios-gold">
-            <Settings size={20} />
+    <div className="h-full overflow-y-auto hide-scrollbar">
+      <div className="mx-auto max-w-xl px-5 pb-10">
+        <Cabecalho titulo="Mais" />
+
+        <div className="flex items-center gap-4">
+          <button type="button" onClick={handleAvatarClick} disabled={!ehDono} aria-label={ehDono ? 'Trocar a foto do negócio' : 'Sua conta'} className="relative rounded-full">
+            <Avatar
+              src={user?.user_metadata?.avatar_url || undefined}
+              fallback={settings.studioName || user?.user_metadata?.full_name || 'U'}
+              size="lg"
+            />
+            {ehDono && (
+              <span className="absolute -bottom-0.5 -right-0.5 w-6 h-6 rounded-full bg-ios-surface border border-ios-border flex items-center justify-center text-ios-text-primary">
+                <Camera size={13} />
+              </span>
+            )}
+          </button>
+          <input type="file" ref={fileInputRef} className="hidden" accept="image/*" onChange={handleFileChange} />
+          <div className="flex-1 min-w-0">
+            <p className="text-[19px] leading-[1.26] font-bold text-ios-text-primary">{settings.studioName || user?.user_metadata?.full_name || 'Usuário'}</p>
+            <p className="text-[15px] text-ios-text-secondary break-words">{user?.email}</p>
           </div>
         </div>
 
-        {/* User Card */}
-        <GlassCard className="p-5 flex items-center gap-4 bg-ios-surface border-none mb-8">
-           <div className="relative group cursor-pointer" onClick={handleAvatarClick}>
-             <Avatar 
-               src={user?.user_metadata?.avatar_url || undefined}
-               fallback={user?.user_metadata?.full_name?.charAt(0) || 'U'} 
-               size="lg" 
-             />
-             <div className="absolute inset-0 bg-black/40 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-               <Camera size={16} className="text-white" />
-             </div>
-             <input 
-               type="file" 
-               ref={fileInputRef} 
-               className="hidden" 
-               accept="image/*" 
-               onChange={handleFileChange} 
-             />
-           </div>
-           <div className="flex-1 min-w-0">
-             <h3 className="text-[18px] font-bold text-ios-text-primary tracking-tightest">
-               {user?.user_metadata?.full_name || 'Usuário'}
-             </h3>
-             <p className="text-[12px] text-ios-text-secondary font-medium">
-               {user?.email || 'studio@leshanot.com'}
-             </p>
-             <div className="flex mt-2">
-                <StatusBadge label="Assinante Pro" variant="vip" />
-             </div>
-           </div>
-        </GlassCard>
-
-        {/* Dynamic Sections */}
-        <div className="flex flex-col gap-8">
-          {sections.map((section, sidx) => (
-            <div key={sidx} className="flex flex-col gap-3">
-              <h4 className="text-[11px] font-bold text-ios-text-secondary uppercase tracking-widest px-2">{section.title}</h4>
-              <div className="flex flex-col gap-1">
-                {section.items.map((item, iidx) => {
-                  const isLoading = loadingAction === item.label;
-                  return (
-                    <GlassCard
-                      key={iidx}
-                      onClick={(item as any).action}
-                      className="p-4 flex items-center justify-between border-none active:bg-white/5 transition-colors cursor-pointer"
-                    >
-                      <div className="flex items-center gap-4">
-                         <div className={cn("w-8 h-8 rounded-lg bg-white/[0.03] flex items-center justify-center", item.color)}>
-                            {isLoading ? (
-                              <div className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
-                            ) : (
-                              <item.icon size={18} />
-                            )}
-                         </div>
-                         <span className="text-[15px] font-medium text-ios-text-primary">{item.label}</span>
-                      </div>
-                      <div className="flex items-center gap-3">
-                         {item.badge && <StatusBadge label={item.badge} variant="ios" />}
-                         <ChevronRight size={16} className="text-ios-text-secondary opacity-30" />
-                      </div>
-                    </GlassCard>
+        <div className="flex flex-col gap-6 mt-6">
+          {sections.filter(s => s.items.length > 0).map(section => (
+            <section key={section.title}>
+              <h2 className="text-[14px] font-medium text-ios-text-secondary tracking-normal pb-2">{section.title}</h2>
+              <div className="card-immersive divide-y divide-ios-border">
+                {section.items.map(item => {
+                  const acao = (item as { action?: () => void }).action;
+                  const conteudo = (
+                    <>
+                      {loadingAction === item.label
+                        ? <span className="w-5 h-5 shrink-0 border-2 border-current border-t-transparent rounded-full animate-spin" />
+                        : <item.icon size={20} className="shrink-0 text-ios-text-secondary" />}
+                      <span className="flex-1 min-w-0 text-[16px] font-medium text-ios-text-primary">{item.label}</span>
+                      {item.badge && <span className="text-[15px] text-ios-text-secondary tabular-nums">{item.badge}</span>}
+                      {acao && <ChevronRight size={18} className="shrink-0 text-ios-text-secondary" />}
+                    </>
                   );
+                  const classe = 'w-full min-h-13 px-4 py-2.5 flex items-center gap-3.5 text-left';
+                  return acao
+                    ? <button key={item.label} type="button" onClick={acao} className={cn(classe, 'active:bg-white/8')}>{conteudo}</button>
+                    : <div key={item.label} className={classe}>{conteudo}</div>;
                 })}
               </div>
-            </div>
+            </section>
           ))}
 
-          {/* Logout Section */}
-          <div className="mt-4 px-2">
-            <Button 
-              variant="secondary" 
-              className="w-full text-red-400 border-red-400/10 bg-red-400/5 active:scale-[0.98] transition-transform"
-              onClick={handleLogout}
-            >
-              <LogOut size={18} />
-              Sair da conta
-            </Button>
-            <p className="text-center text-[10px] text-ios-text-secondary mt-6 font-medium tracking-widest uppercase opacity-40">
-              {settings.studioName || 'Leshanot OS'} · v3.2.1
-            </p>
+          <button type="button" onClick={handleLogout} className="card-immersive min-h-13 px-4 flex items-center gap-3.5 text-[16px] font-medium text-perigo active:opacity-70">
+            <LogOut size={20} /> Sair da conta
+          </button>
+
+          <div className="flex flex-wrap items-end justify-between gap-3 pt-2">
+            <Logo size="sm" />
+            <p className="text-[13px] text-ios-text-secondary">Leshanot OS v3.3.0</p>
           </div>
         </div>
       </div>
-      
+
       <AnimatePresence>
         {isEquipeOpen && (
           <Modal isOpen={isEquipeOpen} onClose={() => setIsEquipeOpen(false)} title="Equipe">
@@ -351,11 +335,11 @@ export default function More() {
           <Modal isOpen={isCalendarioOpen} onClose={() => setIsCalendarioOpen(false)} title="Agenda no calendário">
             <div className="flex flex-col gap-6">
               <section className="flex flex-col gap-3">
-                <h3 className="text-[11px] font-bold uppercase tracking-widest text-ios-text-secondary px-1">Google Agenda · atualiza na hora</h3>
+                <h3 className="text-[13px] font-medium text-ios-text-secondary px-1">Google Agenda · atualiza na hora</h3>
                 <GoogleAgenda />
               </section>
               <section className="flex flex-col gap-3">
-                <h3 className="text-[11px] font-bold uppercase tracking-widest text-ios-text-secondary px-1">Ou assinar por link · iPhone e outros</h3>
+                <h3 className="text-[13px] font-medium text-ios-text-secondary px-1">Ou assinar por link · iPhone e outros</h3>
                 <SincronizarCalendario />
               </section>
             </div>
@@ -364,25 +348,29 @@ export default function More() {
         {isServicesOpen && (
           <Modal 
             isOpen={isServicesOpen} 
-            onClose={() => setIsServicesOpen(false)} 
-            title="Gestão de Serviços"
+            onClose={() => { setIsServicesOpen(false); setNewService(servicoVazio); }} 
+            title={vertical.serviceNounPlural}
+            alterado={!!(newService.id || newService.name || newService.price)}
           >
             <div className="flex flex-col gap-6">
-              <div className="flex flex-col gap-4 p-4 bg-white/5 rounded-2xl border border-white/10">
-                <h4 className="text-[12px] font-bold text-ios-gold uppercase tracking-wider">Novo Serviço</h4>
+              <div>
                 <div className="flex flex-col gap-3">
-                  <input 
-                    placeholder="Nome do serviço" 
-                    className="bg-white/5 border border-white/10 rounded-xl px-4 py-3 focus:outline-none"
+                  <input
+                    ref={nomeDoServicoRef}
+                    placeholder="Nome do serviço"
+                    aria-label="Nome do serviço"
+                    className="bg-white/5 border border-white/10 rounded-xl px-4 py-3 -outline-offset-1"
                     style={{ color: textPrimary, background: inputBg, borderColor: inputBorder }}
                     value={newService.name}
                     onChange={e => setNewService({ ...newService, name: e.target.value })}
                   />
                   <div className="grid grid-cols-2 gap-3">
                     <input 
-                      type="number"
+                      type="text"
+                      inputMode="decimal"
                       placeholder="Preço (R$)"
-                      className="bg-white/5 border border-white/10 rounded-xl px-4 py-3 focus:outline-none"
+                      aria-label="Preço em reais"
+                      className="bg-white/5 border border-white/10 rounded-xl px-4 py-3 -outline-offset-1"
                       style={{ color: textPrimary, background: inputBg, borderColor: inputBorder }}
                       value={newService.price}
                       onChange={e => setNewService({ ...newService, price: e.target.value })}
@@ -390,42 +378,54 @@ export default function More() {
                     <input 
                       type="number"
                       placeholder="Minutos"
-                      className="bg-white/5 border border-white/10 rounded-xl px-4 py-3 focus:outline-none"
+                      aria-label="Duração em minutos"
+                      className="bg-white/5 border border-white/10 rounded-xl px-4 py-3 -outline-offset-1"
                       style={{ color: textPrimary, background: inputBg, borderColor: inputBorder }}
                       value={newService.duration || ''}
                       onChange={e => setNewService({ ...newService, duration: parseInt(e.target.value) })}
                     />
                   </div>
-                  <Button onClick={handleAddService} loading={loadingAction === 'add-service'} className="min-h-14 py-1.5">
-                    <PlusIcon size={18} />
-                    Adicionar Serviço
-                  </Button>
+                  <div className="flex gap-3">
+                    {newService.id && (
+                      <Button variant="secondary" onClick={() => setNewService(servicoVazio)} disabled={loadingAction === 'add-service'} className="flex-1 min-h-14 py-1.5">Cancelar</Button>
+                    )}
+                    <Button onClick={handleAddService} loading={loadingAction === 'add-service'} className="flex-1 min-h-14 py-1.5">
+                      {newService.id ? 'Salvar' : <><PlusIcon size={18} /> Adicionar</>}
+                    </Button>
+                  </div>
                 </div>
               </div>
 
               <div className="flex flex-col gap-2">
-                <div className="flex items-center justify-between px-1 mb-1">
-                  <h4 className="text-[12px] font-bold text-ios-text-secondary uppercase tracking-wider">Seus Serviços ({services.length})</h4>
-                </div>
-                <div className="flex flex-col gap-2 max-h-[300px] overflow-y-auto px-1 hide-scrollbar">
+                <h3 className="text-[14px] font-medium tracking-normal text-ios-text-secondary">{services.length === 0 ? 'Nada cadastrado ainda' : services.length === 1 ? '1 cadastrado' : `${services.length} cadastrados`}</h3>
+                <div className="flex flex-col divide-y divide-ios-border">
                   {services.map(s => (
-                    <div key={s.id} className="p-4 bg-white/5 rounded-2xl border border-white/5 flex items-center justify-between">
-                      <div>
-                        <p className="font-bold leading-tight" style={{ color: textPrimary }}>{s.name}</p>
-                        <p className="text-[12px] text-ios-text-secondary font-medium">R$ {s.price} • {s.duration} min</p>
-                      </div>
+                    <div key={s.id} className="py-2.5 flex items-center justify-between gap-3">
+                      <button
+                        type="button"
+                        aria-label={`Editar ${s.name}`}
+                        onClick={() => {
+                          setNewService({ id: s.id, name: s.name, price: s.price.toFixed(2).replace('.', ','), duration: s.duration });
+                          nomeDoServicoRef.current?.focus();
+                        }}
+                        className="min-w-0 flex-1 text-left active:opacity-70"
+                      >
+                        <span className="block text-[16px] font-semibold leading-[1.25] break-words" style={{ color: textPrimary }}>{s.name}</span>
+                        <span className="block text-[14px] text-ios-text-secondary">{reais(s.price)} · {s.duration} min</span>
+                      </button>
                       <button
                         onClick={async () => {
                           if (!confirm(`Excluir o serviço "${s.name}"?`)) return;
                           try {
                             await deleteService(s.id);
+                            if (newService.id === s.id) setNewService(servicoVazio);
                             setToast({ message: 'Serviço excluído', type: 'success' });
                           } catch {
                             setToast({ message: 'Não foi possível excluir. Tente de novo.', type: 'error' });
                           }
                         }}
                         aria-label={`Excluir ${s.name}`}
-                        className="p-2 text-red-400/50 hover:text-red-400 transition-colors"
+                        className="w-11 h-11 -mr-2 shrink-0 flex items-center justify-center text-ios-text-secondary active:text-perigo"
                       >
                         <Trash2 size={18} />
                       </button>
@@ -460,13 +460,14 @@ export default function More() {
             <div className="flex flex-col gap-6">
               <div className="flex flex-col gap-4">
                 <div className="flex flex-col gap-1">
-                  <label className="text-[10px] font-bold text-ios-text-secondary uppercase px-1">{vertical.businessNameLabel}</label>
+                  <label htmlFor="cfg-nome" className="text-[13px] font-medium text-ios-text-secondary px-1">{vertical.businessNameLabel}</label>
                   <div className="relative">
                     <Settings className="absolute left-4 top-1/2 -translate-y-1/2 text-ios-text-secondary opacity-40" size={16} />
                     <input 
                       type="text" 
-                      className="w-full rounded-xl pl-11 pr-4 py-3 focus:outline-none"
+                      className="w-full rounded-xl pl-11 pr-4 py-3 -outline-offset-1"
                       style={{ color: textPrimary, background: inputBg, border: `1px solid ${inputBorder}` }}
+                      id="cfg-nome"
                       value={editSettings.studioName}
                       onChange={e => setEditSettings({ ...editSettings, studioName: e.target.value })}
                     />
@@ -474,42 +475,27 @@ export default function More() {
                 </div>
 
                 <div className="flex flex-col gap-1">
-                  <label className="text-[10px] font-bold text-ios-text-secondary uppercase px-1">Localização</label>
+                  <label htmlFor="cfg-local" className="text-[13px] font-medium text-ios-text-secondary px-1">Localização</label>
                   <div className="relative">
                     <MapPin className="absolute left-4 top-1/2 -translate-y-1/2 text-ios-text-secondary opacity-40" size={16} />
                     <input 
                       type="text" 
-                      className="w-full rounded-xl pl-11 pr-4 py-3 focus:outline-none"
+                      className="w-full rounded-xl pl-11 pr-4 py-3 -outline-offset-1"
                       style={{ color: textPrimary, background: inputBg, border: `1px solid ${inputBorder}` }}
+                      id="cfg-local"
                       value={editSettings.location}
                       onChange={e => setEditSettings({ ...editSettings, location: e.target.value })}
                     />
                   </div>
                 </div>
 
-                <div className="flex flex-col gap-1">
-                  <label className="text-[10px] font-bold text-ios-text-secondary uppercase px-1">Moeda / Região</label>
-                  <div className="relative">
-                    <Globe className="absolute left-4 top-1/2 -translate-y-1/2 text-ios-text-secondary opacity-40" size={16} />
-                    <select
-                      className="w-full rounded-xl pl-11 pr-4 py-3 focus:outline-none appearance-none"
-                      style={{ color: textPrimary, background: inputBg, border: `1px solid ${inputBorder}` }}
-                      value={editSettings.currency}
-                      onChange={e => setEditSettings({ ...editSettings, currency: e.target.value })}
-                    >
-                      <option value="BRL" className="bg-[#121214]">Real Brasileiro (BRL)</option>
-                      <option value="USD" className="bg-[#121214]">Dólar Americano (USD)</option>
-                      <option value="EUR" className="bg-[#121214]">Euro (EUR)</option>
-                    </select>
-                  </div>
-                </div>
-
                 {/* PIX copia e cola: a cobrança pelo app e pela voz usa estes dados. */}
                 <div className="flex flex-col gap-2">
-                  <label className="text-[10px] font-bold text-ios-text-secondary uppercase px-1">PIX para cobranças</label>
+                  <h3 className="text-[13px] font-medium text-ios-text-secondary px-1">PIX para cobranças</h3>
                   <input
-                    className="w-full rounded-xl px-4 py-3 focus:outline-none text-[16px]"
+                    className="w-full rounded-xl px-4 py-3 -outline-offset-1 text-[16px]"
                     style={{ color: textPrimary, background: inputBg, border: `1px solid ${inputBorder}` }}
+                    aria-label="Chave PIX"
                     placeholder="Chave PIX (e-mail, CPF/CNPJ, celular ou aleatória)"
                     value={editSettings.pixChave ?? ''}
                     onChange={e => setEditSettings({ ...editSettings, pixChave: e.target.value })}
@@ -521,19 +507,21 @@ export default function More() {
                     const chave = analisarChavePix(editSettings.pixChave ?? '');
                     return chave
                       ? <p className="text-[12px] px-1" style={{ color: textPrimary }}>Reconhecida como {NOME_DO_TIPO[chave.tipo]}: {chave.chave}</p>
-                      : <p className="text-[12px] px-1 text-red-400">Não parece uma chave PIX. Confira o CPF/CNPJ, o celular com DDD ou o e-mail.</p>;
+                      : <p className="text-[14px] text-perigo">Não parece uma chave PIX. Confira o CPF/CNPJ, o celular com DDD ou o e-mail.</p>;
                   })()}
                   <div className="flex gap-2">
                     <input
-                      className="flex-1 min-w-0 rounded-xl px-4 py-3 focus:outline-none text-[16px]"
+                      className="flex-1 min-w-0 rounded-xl px-4 py-3 -outline-offset-1 text-[16px]"
                       style={{ color: textPrimary, background: inputBg, border: `1px solid ${inputBorder}` }}
+                      aria-label="Nome do recebedor"
                       placeholder="Nome do recebedor"
                       value={editSettings.pixNome ?? ''}
                       onChange={e => setEditSettings({ ...editSettings, pixNome: e.target.value })}
                     />
                     <input
-                      className="w-32 rounded-xl px-4 py-3 focus:outline-none text-[16px]"
+                      className="w-32 rounded-xl px-4 py-3 -outline-offset-1 text-[16px]"
                       style={{ color: textPrimary, background: inputBg, border: `1px solid ${inputBorder}` }}
+                      aria-label="Cidade do recebedor"
                       placeholder="Cidade"
                       value={editSettings.pixCidade ?? ''}
                       onChange={e => setEditSettings({ ...editSettings, pixCidade: e.target.value })}
@@ -557,7 +545,7 @@ export default function More() {
 
                 {/* Theme section */}
                 <div className="flex flex-col gap-3 pt-2 border-t border-white/5">
-                  <label className="text-[10px] font-bold text-ios-text-secondary uppercase px-1">Tema do App</label>
+                  <h3 className="text-[13px] font-medium text-ios-text-secondary px-1">Tema do app</h3>
 
                   {/* Background toggle */}
                   <div className="grid grid-cols-2 gap-2">
@@ -566,33 +554,35 @@ export default function More() {
                         key={bg}
                         type="button"
                         onClick={() => setTheme(themeAccent, bg)}
+                        aria-pressed={themeBg === bg}
                         className={cn(
-                          "min-h-10 py-1.5 rounded-xl text-[13px] font-bold border-2 transition-all",
-                          themeBg === bg ? "border-ios-gold" : "border-white/10 opacity-50"
+                          "min-h-12 rounded-xl text-[15px] font-semibold border-2",
+                          themeBg === bg ? "border-ios-gold" : "border-white/15"
                         )}
                         style={{ background: bg === 'dark' ? '#0B0B0D' : '#F2F2F7', color: bg === 'dark' ? '#F5F5F7' : '#1C1C1E' }}
                       >
-                        {bg === 'dark' ? '🌙 Escuro' : '☀️ Claro'}
+                        {bg === 'dark' ? 'Escuro' : 'Claro'}
                       </button>
                     ))}
                   </div>
 
                   {/* Accent color picker */}
-                  <div className="flex gap-3 justify-center pt-1">
+                  <div className="flex gap-3 pt-1">
                     {ACCENT_COLORS.map(c => (
                       <button
                         key={c.value}
                         type="button"
                         onClick={() => setTheme(c.value, themeBg)}
                         className={cn(
-                          "w-9 h-9 rounded-full border-2 transition-all active:scale-90",
-                          themeAccent === c.value ? "border-white scale-110" : "border-transparent"
+                          "w-11 h-11 rounded-full border-[3px]",
+                          themeAccent === c.value ? "border-ios-text-primary" : "border-transparent"
                         )}
                         style={{
-                          background: `radial-gradient(circle at 30% 30%, ${c.neon}, ${c.value})`,
-                          boxShadow: themeAccent === c.value ? `0 0 14px ${c.value}80` : undefined,
+                          background: c.value,
                         }}
                         title={c.name}
+                        aria-label={`Cor ${c.name}`}
+                        aria-pressed={themeAccent === c.value}
                       />
                     ))}
                   </div>
@@ -606,7 +596,7 @@ export default function More() {
           <Modal 
             isOpen={isBrowserOpen} 
             onClose={() => setIsBrowserOpen(false)} 
-            title="Sua Página de Agendamento"
+            title="Sua página de agendamento"
             footer={
               <div className="flex gap-3">
                 <Button 
@@ -615,7 +605,7 @@ export default function More() {
                   onClick={copyBookingLink}
                 >
                   <Save size={18} />
-                  Copiar Link
+                  Copiar link
                 </Button>
                 <Button 
                   className="flex-1 min-h-14 py-1.5" 

@@ -52,9 +52,11 @@ export function codigoPix({ chave, nome, cidade, valor, txid }: DadosPix): strin
 /** Dígito verificador de CPF (pesos 10..2 e 11..2) e de CNPJ (5..2,9..2 e 6..2,9..2). */
 function digitosConferem(numeros: string, pesos: number[][]): boolean {
   if (/^(\d)\1+$/.test(numeros)) return false;
+  // CNPJ novo tem letras: cada caractere vale o código ASCII menos 48, e o dígito vale ele mesmo.
+  const valor = (i: number) => numeros.charCodeAt(i) - 48;
   return pesos.every(p => {
-    const resto = p.reduce((s, peso, j) => s + Number(numeros[j]) * peso, 0) % 11;
-    return Number(numeros[p.length]) === (resto < 2 ? 0 : 11 - resto);
+    const resto = p.reduce((s, peso, j) => s + valor(j) * peso, 0) % 11;
+    return valor(p.length) === (resto < 2 ? 0 : 11 - resto);
   });
 }
 const cpfValido = (d: string) => d.length === 11 && digitosConferem(d, [[10, 9, 8, 7, 6, 5, 4, 3, 2], [11, 10, 9, 8, 7, 6, 5, 4, 3, 2]]);
@@ -81,6 +83,8 @@ export function analisarChavePix(chave: string): { chave: string; tipo: TipoChav
     return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) && email.length <= 77 ? { chave: email, tipo: 'email' } : null;
   }
   if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(c)) return { chave: c.toLowerCase(), tipo: 'aleatoria' };
+  const semPontos = c.toUpperCase().replace(/[\s.\-/]/g, '');
+  if (/[A-Z]/.test(semPontos) && /^[0-9A-Z]{12}\d{2}$/.test(semPontos) && cnpjValido(semPontos)) return { chave: semPontos, tipo: 'cnpj' };
   if (/[^\d\s.\-/()+]/.test(c)) return null;
   const d = c.replace(/\D/g, '');
   const pareceTelefone = c.startsWith('+') || c.includes('(');
@@ -109,11 +113,17 @@ const VALOR_MAXIMO = 9_999_999_999.99;
 export function lerValorEmReais(texto: string): number | null {
   const t = (texto ?? '').replace(/R\$|\s/gi, '');
   if (!/^\d[\d.,]*$/.test(t)) return null;
+  // Vírgula sozinha é centavo: "10,999" é erro de digitação, não dez mil.
+  if (/,\d{3}/.test(t) && !t.includes('.')) return null;
   const decimal = t.match(/[.,](\d{1,2})$/);
   const parteInteira = decimal ? t.slice(0, -decimal[0].length) : t;
   // Separador de milhar só em grupos de três: "0,004" não é 4 reais.
-  if (!/^\d+$/.test(parteInteira) && !/^[1-9]\d{0,2}([.,]\d{3})+$/.test(parteInteira)) return null;
+  if (!/^\d+$/.test(parteInteira) && !/^[1-9]\d{0,2}([.,])\d{3}(\1\d{3})*$/.test(parteInteira)) return null;
   const inteiro = parteInteira.replace(/[.,]/g, '');
   const valor = Math.round(Number(`${inteiro}.${decimal ? decimal[1] : '0'}`) * 100) / 100;
   return Number.isFinite(valor) && valor >= 0.01 && valor <= VALOR_MAXIMO ? valor : null;
 }
+
+/** Preço digitado: igual a lerValorEmReais, mas aceita zero (serviço gratuito). */
+export const lerPreco = (texto: string): number | null =>
+  /^\s*(R\$)?\s*0+([.,]0{1,2})?\s*$/i.test(texto) ? 0 : lerValorEmReais(texto);

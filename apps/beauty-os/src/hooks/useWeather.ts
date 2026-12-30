@@ -38,14 +38,14 @@ const WMO_MAP: Record<number, { label: string; emoji: string }> = {
 };
 
 function getBeautyTip(code: number, temp: number): string {
-  if (code >= 95) return 'Trovoada — evite deslocamentos se puder';
-  if (code >= 61 && code < 82) return 'Dia de chuva — pode haver atrasos, tenha flexibilidade';
-  if (code >= 51 && code < 61) return 'Garoa hoje — leve guarda-chuva';
-  if (code >= 45 && code < 51) return 'Neblina pela manhã — visibilidade reduzida nas estradas';
-  if (temp >= 32) return 'Calor intenso — reforce a hidratação e o ar-condicionado';
-  if (temp >= 26) return 'Dia quente — beba bastante água ✨';
-  if (temp <= 16) return 'Dia frio — agasalhe-se bem';
-  return 'Dia agradável ✨';
+  if (code >= 95) return 'Evite deslocamentos se puder.';
+  if (code >= 61 && code < 82) return 'Pode haver atraso de quem vem até você.';
+  if (code >= 51 && code < 61) return 'Leve guarda-chuva.';
+  if (code >= 45 && code < 51) return 'Pouca visibilidade na rua.';
+  if (temp >= 32) return 'Reforce a água e o ar-condicionado.';
+  if (temp >= 26) return 'Beba bastante água.';
+  if (temp <= 16) return 'Agasalhe-se bem.';
+  return '';
 }
 
 export function useWeather() {

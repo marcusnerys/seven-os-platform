@@ -201,4 +201,24 @@ for (const [linha, valor] of [['TRANSF SALDO C/SAL P/CC 2.500,00', 2500], ['POST
   assert.strictEqual(tx.type, 'expense');
 }
 
+// Valor da compra e saldo na mesma linha: vale o primeiro.
+for (const [linha, valor, tipo, categoria] of [
+  ['CPF 123.456.789-00 COMPRA 30,00', 30, 'expense', 'Outros'],
+  ['COMPRA MERCADO 30,00  1.234,56', 30, 'expense', 'Alimentação'],
+  ['PAGAMENTO CARTAO DE CREDITO 450,00', 450, 'expense', 'Outros'],
+  ['TED JOAO SILVA 200,00 C', 200, 'revenue', 'Outros'],
+  ['TED JOAO SILVA 200,00D', 200, 'expense', 'Outros'],
+  // A letra do saldo não decide o tipo; "C/" é "com", não crédito.
+  ['COMPRA LOJA 30,00 1.234,56 C', 30, 'expense', 'Outros'],
+  ['PIX ENVIADO JOAO 50,00 1.500,00 C', 50, 'expense', 'Outros'],
+  ['PIX RECEBIDO ANA 50,00 200,00 D', 50, 'revenue', 'Outros'],
+  ['PAGAMENTO BOLETO 30,00 C/ DESCONTO', 30, 'expense', 'Outros'],
+  ['VENDAS DO DIA 80,00', 80, 'revenue', 'Outros'],
+  ['PGTO DAS 75,90', 75.9, 'expense', 'Impostos'],
+  ['COMPRA PECAS 90,00', 90, 'expense', 'Produtos'],
+]) {
+  const [tx] = parseStatementText(linha, TODAY);
+  assert.deepStrictEqual([tx?.amount, tx?.type, tx?.category], [valor, tipo, categoria], linha);
+}
+
 console.log('\nOK — parser passou em todos os asserts');

@@ -116,7 +116,7 @@ export function PainelImportacao() {
                 <button
                   type="button"
                   onClick={revisar}
-                  className="flex-1 min-h-11 py-1.5 rounded-2xl bg-ios-gold text-[#111214] text-[14px] font-bold"
+                  className="flex-1 min-h-11 py-1.5 rounded-2xl bg-ios-gold text-sobre-destaque text-[14px] font-bold"
                 >
                   Revisar {lancamentosProntos} lançamento{lancamentosProntos === 1 ? '' : 's'}
                 </button>
@@ -148,8 +148,8 @@ export function PainelImportacao() {
           andamento.length
             ? 'bg-ios-surface border-ios-border text-ios-text-primary'
             : prontos.length
-              ? 'bg-emerald-700 border-emerald-600 text-white'
-              : 'bg-red-600 border-red-500 text-white'
+              ? 'bg-emerald-700 border-emerald-600 text-[#fff]'
+              : 'bg-red-600 border-red-500 text-[#fff]'
         )}
       >
         {andamento.length ? <Loader2 size={16} className="animate-spin text-ios-gold shrink-0" />
@@ -180,15 +180,15 @@ function LinhaImportacao({ item, aoRemover, aoLerOffline }: { item: Importacao; 
       <div className="flex items-center gap-3">
         <span className={cn(
           'w-9 h-9 rounded-xl flex items-center justify-center shrink-0',
-          item.status === 'pronto' ? 'bg-emerald-700 text-white'
-            : item.status === 'erro' ? 'bg-red-600 text-white'
+          item.status === 'pronto' ? 'bg-emerald-700 text-[#fff]'
+            : item.status === 'erro' ? 'bg-red-600 text-[#fff]'
             : 'bg-ios-gold/15 text-ios-gold'
         )}>
           {item.status === 'pronto' ? <Check size={18} /> : item.status === 'erro' ? <AlertCircle size={18} /> : <FileText size={18} />}
         </span>
         <div className="flex-1 min-w-0">
           <p className="text-[14px] font-semibold text-ios-text-primary truncate">{item.arquivo}</p>
-          <p className={cn('text-[12px]', item.status === 'erro' ? 'text-red-500' : 'text-ios-text-secondary')} aria-live="polite">
+          <p className={cn('text-[12px]', item.status === 'erro' ? 'text-perigo' : 'text-ios-text-secondary')} aria-live="polite">
             {item.status === 'enviando' && `Enviando ${Math.round(item.enviado * 100)}%`}
             {item.status === 'lendo' && (offline
               ? `Lendo sem IA ${Math.round(item.enviado * 100)}%`
@@ -196,6 +196,7 @@ function LinhaImportacao({ item, aoRemover, aoLerOffline }: { item: Importacao; 
             {item.status === 'pronto' && `${item.transacoes.length} lançamento${item.transacoes.length === 1 ? '' : 's'} para revisar`}
             {item.status === 'erro' && item.erro}
           </p>
+          {item.status === 'pronto' && item.erro && <p className="text-[12px] text-perigo">{item.erro}</p>}
         </div>
         {(item.status === 'erro' || item.status === 'pronto') && (
           <button onClick={aoRemover} aria-label={`Remover ${item.arquivo}`} className="w-9 h-9 rounded-full flex items-center justify-center text-ios-text-secondary shrink-0">

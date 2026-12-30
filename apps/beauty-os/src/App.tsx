@@ -22,7 +22,7 @@ import { PainelImportacao } from './components/PainelImportacao';
 import { SincronizarFinanceiro } from './components/financeiro/SincronizarFinanceiro';
 import { avisoDaVoltaDoGoogle } from './components/GoogleAgenda';
 import { useStore } from './lib/store';
-import { Toast, PWAInstallPrompt } from './components/UI';
+import { Button, Toast, PWAInstallPrompt } from './components/UI';
 import DevTools from './screens/DevTools';
 import { Onboarding, applyTheme } from './components/ThemeOnboarding';
 import { getVertical } from './lib/vertical';
@@ -48,6 +48,7 @@ export default function App() {
   const themeBg = useStore(state => state.themeBg);
   const hasOnboarded = useStore(state => state.hasOnboarded);
   const configLoaded = useStore(state => state.configLoaded);
+  const carga = useStore(state => state.carga);
   const isRecoveringPassword = useStore(state => state.isRecoveringPassword);
   const settings = useStore(state => state.settings);
   const cobrancaPendente = useStore(state => state.cobrancaPendente);
@@ -104,7 +105,7 @@ export default function App() {
   
   if (isPublicRoute) {
     return (
-      <div className="h-[100dvh] overflow-y-auto w-full bg-[#050505] text-white pt-[env(safe-area-inset-top)]">
+      <div className="h-[100dvh] overflow-y-auto w-full bg-ios-bg text-ios-text-primary pt-[env(safe-area-inset-top)]">
         <BookingPage />
       </div>
     );
@@ -117,7 +118,7 @@ export default function App() {
   }
 
   return (
-    <div className="relative h-screen w-full bg-ios-bg selection:bg-ios-gold/30 overflow-hidden flex flex-col pt-[env(safe-area-inset-top)]">
+    <div className="relative h-[100dvh] w-full bg-ios-bg selection:bg-ios-gold/30 overflow-hidden flex flex-col pt-[env(safe-area-inset-top)]">
         {/* Screen Content */}
         <div className="flex-1 flex flex-col overflow-hidden relative">
           <main className="flex-1 overflow-hidden relative">
@@ -132,13 +133,25 @@ export default function App() {
                 >
                   <Login />
                 </motion.div>
+              ) : carga !== 'pronta' && activeTab !== 'more' ? (
+                <div key="carga" className="h-full flex flex-col items-start justify-center gap-4 px-8 max-w-xl mx-auto">
+                  {carga === 'lendo' ? (
+                    <div role="status" aria-label="Carregando seus dados" className="self-center w-8 h-8 border-2 border-ios-gold/20 border-t-ios-gold rounded-full animate-spin" />
+                  ) : (
+                    <>
+                      <p className="text-[20px] leading-[1.3] font-semibold text-ios-text-primary">Não consegui carregar seus dados</p>
+                      <p className="text-[16px] leading-[1.45] text-ios-text-secondary">Nada foi perdido. Verifique a internet e tente de novo.</p>
+                      <Button onClick={() => window.location.reload()}>Tentar de novo</Button>
+                    </>
+                  )}
+                </div>
               ) : (
                 <motion.div
                   key={activeTab}
-                  initial={{ opacity: 0, scale: 0.98 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  exit={{ opacity: 0, scale: 1.02 }}
-                  transition={{ type: "spring", stiffness: 350, damping: 30 }}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.1 }}
                   className="h-full"
                 >
                   {activeTab === 'dashboard' && <Dashboard />}
@@ -153,13 +166,15 @@ export default function App() {
           </main>
 
           {user && (
-            <div className="px-4 pb-8 pt-2 z-50">
+            <div className="relative z-50 shrink-0">
+              <AutomationService />
+              {/* No fluxo, acima da barra: flutuando, ele cobria o botão de marcar. */}
+              <PWAInstallPrompt />
               <BottomNav activeTab={activeTab} onTabChange={setActiveTab} />
             </div>
           )}
         </div>
 
-        {user && <AutomationService />}
         {user && <VoiceAssistant />}
         {user && cobrancaPendente && (
           <CobrarPix cliente={cobrancaPendente.cliente} valorInicial={cobrancaPendente.valor} aoFechar={() => setCobrancaPendente(null)} />
@@ -178,8 +193,6 @@ export default function App() {
         </AnimatePresence>
 
         {user && <AceitarConviteDoLink />}
-
-        <PWAInstallPrompt />
 
         {/* DevTools only for admin account */}
         <AnimatePresence>

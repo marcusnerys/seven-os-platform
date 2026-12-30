@@ -1,4 +1,4 @@
-import { digitosTelefoneBR, formatarTelefoneBR, semAcento } from './utils';
+import { digitosTelefoneBR, ehInternacional, formatarTelefoneBR, semAcento } from './utils';
 
 /**
  * Contatos do celular para a lista de clientes.
@@ -20,7 +20,12 @@ export async function escolherContatosDoCelular(): Promise<ContatoImportado[]> {
   const escolhidos: Array<{ name?: string[]; tel?: string[]; email?: string[] }> =
     await (navigator as any).contacts.select(['name', 'tel', 'email'], { multiple: true });
   return (escolhidos ?? [])
-    .map(c => ({ nome: (c.name?.[0] ?? '').trim(), telefone: c.tel?.[0] ?? '', email: c.email?.[0] ?? '' }))
+    .map(c => ({
+      nome: (c.name?.[0] ?? '').trim(),
+      // O fixo pode vir primeiro, e nele a mensagem e a cobrança não chegam.
+      telefone: c.tel?.find(t => /^\d{2}9\d{8}$/.test(digitosTelefoneBR(t))) ?? c.tel?.[0] ?? '',
+      email: c.email?.[0] ?? '',
+    }))
     .filter(c => c.nome);
 }
 
@@ -60,7 +65,13 @@ function decodificarQP(valor: string): string {
       bytes.push(...new TextEncoder().encode(valor[i]));
     }
   }
-  return new TextDecoder().decode(new Uint8Array(bytes));
+  const dados = new Uint8Array(bytes);
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(dados);
+  } catch {
+    // Celular antigo gravava em Latin-1: "José" chegava como "Jos�".
+    return new TextDecoder('windows-1252').decode(dados);
+  }
 }
 
 /**
@@ -148,8 +159,8 @@ export function contatosNovos(contatos: ContatoImportado[], clientes: ClienteExi
     // Número de outro país ("+1 415...", "00351...") fica como veio: lido
     // como brasileiro, "+1 415 555 0100" virava (14) 15555-0100 e o WhatsApp
     // ia para um estranho.
-    const internacional = /^\s*(\+|00)(?!55)/.test(c.telefone);
-    const digitos = internacional ? c.telefone.replace(/\D/g, '') : digitosTelefoneBR(c.telefone);
+    const internacional = ehInternacional(c.telefone);
+    const digitos = internacional ? c.telefone.replace(/\D/g, '').replace(/^0+/, '') : digitosTelefoneBR(c.telefone);
     if (digitos ? telefones.has(digitos) : nomes.has(semAcento(nome))) continue;
     // Cliente cadastrado à mão sem telefone e o mesmo nome chegando com
     // telefone: é a mesma pessoa, não um segundo cadastro.

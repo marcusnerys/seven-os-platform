@@ -67,7 +67,12 @@ async function quemChama(req: Request): Promise<{ empresa: string; dono: boolean
 
 // ─── Google ──────────────────────────────────────────────────────────────
 
-type Conexao = { empresa_id: string; refresh_token: string; calendario_id: string; email: string | null };
+type Conexao = { empresa_id: string; refresh_token: string; calendario_id: string; email: string | null; ultimo_erro?: string | null };
+
+/** Erro que a pessoa resolve: a mensagem vai inteira para a tela. */
+class SemPermissao extends Error {}
+/** A pessoa apagou a agenda no Google: a sincronização cria outra. */
+class AgendaSumiu extends Error {}
 
 async function tokenDeAcesso(refresh: string): Promise<string> {
   const r = await fetch('https://oauth2.googleapis.com/token', {
@@ -76,6 +81,8 @@ async function tokenDeAcesso(refresh: string): Promise<string> {
     body: new URLSearchParams({ client_id: CLIENT_ID, client_secret: CLIENT_SECRET, refresh_token: refresh, grant_type: 'refresh_token' }),
   });
   const d = await r.json();
+  // Permissão retirada na conta Google ou vencida: tentar de novo não resolve.
+  if (d.error === 'invalid_grant') throw new SemPermissao('O Google não aceita mais a conexão. Desconecte e conecte de novo');
   if (!r.ok || !d.access_token) throw new Error(`Google recusou a renovação: ${d.error ?? r.status}`);
   return d.access_token;
 }
@@ -112,6 +119,8 @@ function eventoDo(a: Agendamento, cliente: string) {
   };
 }
 
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
 /** Leva um agendamento ao Google: cria, atualiza ou apaga o evento. */
 async function enviar(con: Conexao, acesso: string, a: Agendamento | null, eventoAntigo: string | null) {
   const cal = encodeURIComponent(con.calendario_id);
@@ -140,10 +149,24 @@ async function enviar(con: Conexao, acesso: string, a: Agendamento | null, event
     // Apagado à mão no Google: cria de novo.
     if (r.status !== 404 && r.status !== 410) throw new Error(`Google ${r.status} ao atualizar`);
   }
-  const r = await google(acesso, 'POST', `calendars/${cal}/events`, evento);
+  // Id fixo por agendamento: criar e editar em seguida dispara duas chamadas
+  // juntas, e cada uma criava o seu evento. A segunda recebe 409 e atualiza.
+  const idFixo = a.id.replace(/-/g, '');
+  let r = await google(acesso, 'POST', `calendars/${cal}/events`, { ...evento, id: idFixo });
+  if (r.status === 409) r = await google(acesso, 'PATCH', `calendars/${cal}/events/${idFixo}`, evento);
+  if (r.status === 404 || r.status === 410) throw new AgendaSumiu('A agenda "Leshanot" não existe mais no Google');
   if (!r.ok) throw new Error(`Google ${r.status} ao criar: ${(await r.text()).slice(0, 200)}`);
   const criado = await r.json();
-  await rest(`beautyos_appointments?id=eq.${a.id}`, { method: 'PATCH', body: JSON.stringify({ google_evento_id: criado.id }) });
+  // Cancelado ou excluído enquanto o evento era criado: aquela chamada não achou
+  // o que apagar, então o evento sai por aqui.
+  // Id que já estava gravado é só conferido: regravar acordaria o gatilho à toa.
+  const valeu = await rest(`beautyos_appointments?id=eq.${a.id}&status=neq.Cancelado&select=id`, a.google_evento_id === criado.id ? {} : {
+    method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ google_evento_id: criado.id }),
+  });
+  if (!valeu?.length) {
+    const d = await google(acesso, 'DELETE', `calendars/${cal}/events/${encodeURIComponent(criado.id)}`);
+    if (!d.ok && d.status !== 404 && d.status !== 410) throw new Error(`Google ${d.status} ao apagar`);
+  }
 }
 
 /** O evento do Google foi criado por este app para este agendamento? */
@@ -157,7 +180,7 @@ async function eventoEhDoAgendamento(con: Conexao, acesso: string, eventoId: str
 }
 
 async function conexaoDe(empresa: string): Promise<Conexao | null> {
-  const [c] = await rest(`beautyos_google?empresa_id=eq.${empresa}&select=empresa_id,refresh_token,calendario_id,email`);
+  const [c] = await rest(`beautyos_google?empresa_id=eq.${empresa}&select=empresa_id,refresh_token,calendario_id,email,ultimo_erro`);
   return c ?? null;
 }
 
@@ -167,21 +190,93 @@ async function registrarErro(empresa: string, erro: unknown) {
   await rest(`beautyos_google?empresa_id=eq.${empresa}`, { method: 'PATCH', body: JSON.stringify({ ultimo_erro: msg.slice(0, 300) }) }).catch(() => {});
 }
 
-/** Agendamentos de hoje em diante, não cancelados. */
+/** A agenda do app na conta Google. Se a pessoa a apagou por lá, cria outra. */
+async function garantirAgenda(acesso: string, empresa: string, atual: string | null): Promise<string> {
+  if (atual) {
+    const r = await google(acesso, 'GET', `calendars/${encodeURIComponent(atual)}`);
+    if (r.ok) return atual;
+    if (r.status !== 404 && r.status !== 410) throw new Error(`Google ${r.status} ao abrir a agenda`);
+  }
+  const [config] = await rest(`beautyos_settings?empresa_id=eq.${empresa}&select=studio_name`);
+  const cal = await google(acesso, 'POST', 'calendars', {
+    summary: `Leshanot — ${config?.studio_name ?? 'Agenda'}`,
+    timeZone: 'America/Sao_Paulo',
+  });
+  if (!cal.ok) throw new Error(`Google ${cal.status} ao criar a agenda`);
+  return (await cal.json()).id;
+}
+
+// Envios ao mesmo tempo, e quantas falhas antes de desistir (Google fora do ar).
+const SIMULTANEOS = 4;
+const MAX_FALHAS = 10;
+const CAMPOS = 'id,empresa_id,client_id,client_name,service,date,time,duration,status,notes,google_evento_id';
+
+/**
+ * Deixa a agenda do Google igual à do app, de hoje em diante: manda os
+ * agendamentos ativos e tira o que foi cancelado ou excluído enquanto o
+ * Google estava fora.
+ */
 async function sincronizarTudo(con: Conexao) {
+  const acesso = await tokenDeAcesso(con.refresh_token);
+  const agenda = await garantirAgenda(acesso, con.empresa_id, con.calendario_id);
+  if (agenda !== con.calendario_id) {
+    // Duas sincronizações juntas criariam duas agendas: vale a primeira que gravar.
+    const gravou = await rest(
+      `beautyos_google?empresa_id=eq.${con.empresa_id}&calendario_id=eq.${encodeURIComponent(con.calendario_id)}&select=calendario_id`,
+      { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ calendario_id: agenda }) },
+    );
+    if (!gravou?.length) {
+      await google(acesso, 'DELETE', `calendars/${encodeURIComponent(agenda)}`);
+      const atual = await conexaoDe(con.empresa_id);
+      if (!atual) return 0;
+      con = atual;
+    } else {
+      con = { ...con, calendario_id: agenda };
+    }
+  }
+
   const hoje = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());
   // Próximos 6 meses, até 300: cabe no tempo da função (150 s).
   const limite = new Date(Date.now() + 183 * 86_400_000).toISOString().slice(0, 10);
-  const lista: Agendamento[] = await rest(
+  const lista: { id: string; google_evento_id: string | null }[] = await rest(
     `beautyos_appointments?empresa_id=eq.${con.empresa_id}&date=gte.${hoje}&date=lte.${limite}&status=neq.Cancelado&order=date,time&limit=300` +
-    '&select=id,empresa_id,client_id,client_name,service,date,time,duration,status,notes,google_evento_id',
+    '&select=id,google_evento_id',
   );
-  const acesso = await tokenDeAcesso(con.refresh_token);
+
+  // Um agendamento com problema não segura os outros; o primeiro erro é contado no fim.
+  let falhas = 0;
+  let primeiroErro: unknown = null;
+  const levar = async (id: string, evento: string | null) => {
+    if (falhas >= MAX_FALHAS) return false;
+    try {
+      // Relido na hora de enviar: cancelado ou remarcado durante a sincronização
+      // voltava ao Google como estava no começo dela.
+      const [a] = await rest(`beautyos_appointments?id=eq.${id}&empresa_id=eq.${con.empresa_id}&select=${CAMPOS}`);
+      await enviar(con, acesso, a ?? null, evento);
+      return true;
+    } catch (erro) {
+      falhas++;
+      primeiroErro ??= erro;
+      return false;
+    }
+  };
+
   let enviados = 0;
-  for (const a of lista) {
-    await enviar(con, acesso, a, null);
-    enviados++;
+  const fila = [...lista];
+  await Promise.all(Array.from({ length: SIMULTANEOS }, async () => {
+    for (let a = fila.shift(); a; a = fila.shift()) if (await levar(a.id, a.google_evento_id)) enviados++;
+  }));
+
+  // ponytail: uma página de até 2500 eventos futuros; paginar se algum negócio passar disso.
+  const r = await google(acesso, 'GET', `calendars/${encodeURIComponent(con.calendario_id)}/events?maxResults=2500&timeMin=${encodeURIComponent(`${hoje}T00:00:00-03:00`)}`);
+  if (!r.ok) throw primeiroErro ?? new Error(`Google ${r.status} ao conferir a agenda`);
+  const mandados = new Set(lista.map(a => a.id));
+  for (const e of (await r.json()).items ?? []) {
+    const id = e?.extendedProperties?.private?.leshanotId;
+    if (UUID.test(String(id)) && !mandados.has(id)) await levar(id, e.id);
   }
+
+  if (primeiroErro) throw primeiroErro;
   await rest(`beautyos_google?empresa_id=eq.${con.empresa_id}`, { method: 'PATCH', body: JSON.stringify({ ultimo_erro: null }) });
   return enviados;
 }
@@ -200,7 +295,8 @@ Deno.serve(async (req: Request) => {
       // Vem do gatilho do banco. Não confia no corpo: relê o agendamento.
       if (!configurado) return json({ ok: true, ignorado: 'não configurado' });
       const { id, empresa_id, apagado, evento } = await req.json();
-      if (typeof id !== 'string' || typeof empresa_id !== 'string') return json({ error: 'corpo inválido' }, 400);
+      // Rota pública e os dois vão para o endereço da consulta: só uuid passa.
+      if (!UUID.test(String(id)) || !UUID.test(String(empresa_id))) return json({ error: 'corpo inválido' }, 400);
       const con = await conexaoDe(empresa_id);
       if (!con) return json({ ok: true, ignorado: 'sem conexão' });
       // A rota é pública (o gatilho não manda token). Por isso o corpo não
@@ -209,16 +305,31 @@ Deno.serve(async (req: Request) => {
       // de fato e que o evento seja deste agendamento.
       const [a] = await rest(
         `beautyos_appointments?id=eq.${id}&empresa_id=eq.${empresa_id}` +
-        '&select=id,empresa_id,client_id,client_name,service,date,time,duration,status,notes,google_evento_id',
+        `&select=${CAMPOS}`,
       );
       try {
         const acesso = await tokenDeAcesso(con.refresh_token);
+        let enviou = true;
         if (a) {
           await enviar(con, acesso, a, null);
         } else if (apagado && typeof evento === 'string' && await eventoEhDoAgendamento(con, acesso, evento, id)) {
           await enviar(con, acesso, null, evento);
+        } else {
+          enviou = false;
+        }
+        // O Google voltou: recupera o que falhou antes, sem ninguém tocar em nada.
+        // Só uma chamada leva a vez, a que conseguir tirar o erro da linha.
+        if (enviou && con.ultimo_erro) {
+          const vez = await rest(`beautyos_google?empresa_id=eq.${empresa_id}&ultimo_erro=not.is.null&select=empresa_id`, {
+            method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ ultimo_erro: null }),
+          });
+          if (vez?.length) EdgeRuntime.waitUntil(sincronizarTudo(con).catch(erro => registrarErro(empresa_id, erro)));
         }
       } catch (erro) {
+        if (erro instanceof AgendaSumiu) {
+          EdgeRuntime.waitUntil(sincronizarTudo(con).catch(e => registrarErro(empresa_id, e)));
+          return json({ ok: true });
+        }
         await registrarErro(empresa_id, erro);
       }
       return json({ ok: true });
@@ -255,6 +366,7 @@ Deno.serve(async (req: Request) => {
         return json({ enviados: await sincronizarTudo(con) });
       } catch (erro) {
         await registrarErro(empresa, erro);
+        if (erro instanceof SemPermissao) return json({ error: `${erro.message}.` }, 409);
         return json({ error: 'O Google não respondeu. Tente de novo em instantes.' }, 502);
       }
     }
@@ -304,23 +416,13 @@ async function callback(url: URL): Promise<Response> {
 
   // Uma agenda só do Leshanot: os compromissos pessoais ficam intocados.
   // Reconectando, reaproveita a agenda que já existe, se ainda estiver lá.
-  let calendario_id: string | null = null;
   const anterior = await conexaoDe(linha.empresa_id);
-  if (anterior?.calendario_id) {
-    const r2 = await google(tokens.access_token, 'GET', `calendars/${encodeURIComponent(anterior.calendario_id)}`);
-    if (r2.ok) calendario_id = anterior.calendario_id;
-  }
-  if (!calendario_id) {
-    const [config] = await rest(`beautyos_settings?empresa_id=eq.${linha.empresa_id}&select=studio_name`);
-    const cal = await google(tokens.access_token, 'POST', 'calendars', {
-      summary: `Leshanot — ${config?.studio_name ?? 'Agenda'}`,
-      timeZone: 'America/Sao_Paulo',
-    });
-    if (!cal.ok) {
-      console.error('Criar agenda falhou:', cal.status, await cal.text());
-      return voltar('erro');
-    }
-    calendario_id = (await cal.json()).id as string;
+  let calendario_id: string;
+  try {
+    calendario_id = await garantirAgenda(tokens.access_token, linha.empresa_id, anterior?.calendario_id ?? null);
+  } catch (erro) {
+    console.error('Criar agenda falhou:', erro);
+    return voltar('erro');
   }
 
   await rest('beautyos_google', {
@@ -332,7 +434,7 @@ async function callback(url: URL): Promise<Response> {
   // Os agendamentos que já existem vão em segundo plano: a pessoa volta ao
   // app na hora.
   EdgeRuntime.waitUntil(
-    sincronizarTudo({ empresa_id: linha.empresa_id, refresh_token: tokens.refresh_token, calendario_id: calendario_id!, email })
+    sincronizarTudo({ empresa_id: linha.empresa_id, refresh_token: tokens.refresh_token, calendario_id, email })
       .catch(erro => registrarErro(linha.empresa_id, erro)),
   );
   return voltar('conectado');

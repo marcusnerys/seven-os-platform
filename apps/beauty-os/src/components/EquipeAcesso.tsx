@@ -51,7 +51,7 @@ function EscolherAreas({ areas, aoMudar }: { areas: Area[]; aoMudar: (a: Area[])
           >
             <span className={cn('mt-0.5 w-5 h-5 rounded-md flex items-center justify-center shrink-0 border',
               marcada ? 'bg-ios-gold border-ios-gold' : 'border-ios-border')}>
-              {marcada && <Check size={13} color="#111214" strokeWidth={3} />}
+              {marcada && <Check size={13} color="var(--color-sobre-destaque)" strokeWidth={3} />}
             </span>
             <span className="flex flex-col">
               <span className="text-[14px] font-semibold text-ios-text-primary">{NOME_DA_AREA[area]}</span>
@@ -90,16 +90,25 @@ export function EntrarComCodigo({ codigoInicial = '', aoEntrar }: { codigoInicia
   const aceitar = async () => {
     setOcupado(true);
     const { error } = await supabase.rpc('beautyos_aceitar_convite', { p_codigo: codigo });
-    setOcupado(false);
     if (error) {
+      setOcupado(false);
       setErro(mensagemDaEquipe(error));
       if (String(error.message).includes('convite_invalido')) { esquecerConvite(); setConvitePendente(null); }
       return;
     }
+    // O convite já valeu no banco. Se a releitura falhar, a pessoa continuava
+    // vendo o negócio antigo com o aviso de que tinha entrado no novo.
+    const entrou = () => useStore.getState().papel === 'membro';
+    for (let i = 0; i < 3 && !entrou(); i++) {
+      if (i) await new Promise(r => setTimeout(r, 1500 * i));
+      await recarregarEquipe();
+    }
+    setOcupado(false);
     esquecerConvite();
     setConvitePendente(null);
-    await recarregarEquipe();
-    setToast({ message: `Pronto! Você agora faz parte da equipe de ${previa?.empresa ?? 'o negócio'}.`, type: 'success' });
+    setToast(entrou()
+      ? { message: `Pronto! Você agora faz parte da equipe de ${previa?.empresa ?? 'o negócio'}.`, type: 'success' }
+      : { message: 'Convite aceito, mas a internet falhou. Feche e abra o app para ver a equipe.', type: 'error' });
     aoEntrar?.();
   };
 
@@ -108,7 +117,7 @@ export function EntrarComCodigo({ codigoInicial = '', aoEntrar }: { codigoInicia
       <label className="flex flex-col gap-1.5 text-[13px] text-ios-text-secondary">
         Código do convite
         <input
-          className="h-12 px-4 rounded-xl bg-ios-bg border border-ios-border text-ios-text-primary text-[18px] tracking-[0.2em] font-mono uppercase focus:outline-none focus:border-ios-gold/50"
+          className="h-12 px-4 rounded-xl bg-ios-bg border border-ios-border text-ios-text-primary text-[18px] font-mono focus:outline-none focus:border-ios-gold/50"
           value={codigo}
           onChange={e => { setCodigo(e.target.value); void conferir(e.target.value); }}
           placeholder="ABCDE-12345"
@@ -123,11 +132,11 @@ export function EntrarComCodigo({ codigoInicial = '', aoEntrar }: { codigoInicia
           <span className="block mt-1 text-[12px] text-ios-text-secondary">O que você configurou na sua conta (nome, PIX, mensagens) é trocado pelo negócio de quem convidou.</span>
         </p>
       )}
-      {erro && <p className="text-[13px] text-red-400">{erro}</p>}
+      {erro && <p role="alert" className="text-[13px] text-perigo">{erro}</p>}
       <button
         onClick={aceitar}
         disabled={!previa || ocupado}
-        className="min-h-12 py-1.5 rounded-2xl bg-ios-gold text-[#111214] text-[15px] font-bold disabled:opacity-40"
+        className="min-h-12 py-1.5 rounded-2xl bg-ios-gold text-sobre-destaque text-[15px] font-bold disabled:opacity-40"
       >
         {ocupado ? 'Entrando...' : 'Entrar na equipe'}
       </button>
@@ -144,9 +153,19 @@ export function AceitarConviteDoLink() {
   const papel = useStore(state => state.papel);
   const codigo = useStore(state => state.convitePendente);
   const setConvitePendente = useStore(state => state.setConvitePendente);
-  if (!codigo || !empresaId) return null;
+  const setToast = useStore(state => state.setToast);
   const fechar = () => { esquecerConvite(); setConvitePendente(null); };
-  if (papel === 'membro') { fechar(); return null; }
+  // Quem abre o link já sendo de uma equipe precisa saber por que nada
+  // aconteceu. Uma vez por convite: ao aceitar, a empresa muda e o papel também.
+  const conferido = React.useRef<string | null>(null);
+  React.useEffect(() => {
+    if (!codigo || !empresaId || conferido.current === codigo) return;
+    conferido.current = codigo;
+    if (papel !== 'membro') return;
+    setToast({ message: 'Você já faz parte de uma equipe. Para entrar em outra, saia dela em Mais → Equipe.', type: 'error' });
+    fechar();
+  }, [codigo, empresaId, papel]);
+  if (!codigo || !empresaId || papel === 'membro') return null;
   return (
     <Modal isOpen onClose={fechar} title="Convite para a equipe">
       <EntrarComCodigo codigoInicial={codigo} />
@@ -235,7 +254,7 @@ export function EquipeAcesso() {
       )}
 
       <section className="flex flex-col gap-2">
-        <h3 className="text-[11px] font-bold uppercase tracking-widest text-ios-text-secondary px-1">Pessoas com acesso</h3>
+        <h3 className="text-[13px] font-medium text-ios-text-secondary px-1">Pessoas com acesso</h3>
         {membros.map(m => (
           <div key={m.user_id} className="flex items-center gap-3 p-3 rounded-2xl bg-ios-bg border border-ios-border">
             <div className="flex-1 min-w-0">
@@ -247,7 +266,7 @@ export function EquipeAcesso() {
             {ehDono && m.papel === 'membro' && (
               <>
                 <button onClick={() => setEditando({ ...m })} className="px-3 min-h-9 py-1.5 rounded-xl border border-ios-border text-[13px] text-ios-text-primary">Áreas</button>
-                <button onClick={() => remover(m)} aria-label="Remover da equipe" className="w-9 h-9 rounded-xl border border-red-400/30 text-red-400 flex items-center justify-center"><Trash2 size={15} /></button>
+                <button onClick={() => remover(m)} aria-label="Remover da equipe" className="w-9 h-9 rounded-xl border border-red-400/30 text-perigo flex items-center justify-center"><Trash2 size={15} /></button>
               </>
             )}
           </div>
@@ -256,7 +275,7 @@ export function EquipeAcesso() {
 
       {ehDono && (
         <section className="flex flex-col gap-2">
-          <h3 className="text-[11px] font-bold uppercase tracking-widest text-ios-text-secondary px-1">Convites em aberto</h3>
+          <h3 className="text-[13px] font-medium text-ios-text-secondary px-1">Convites em aberto</h3>
           {convites.length === 0 && <p className="text-[13px] text-ios-text-secondary px-1">Nenhum. Os convites valem por 7 dias e uma pessoa só.</p>}
           {convites.map(c => (
             <div key={c.codigo} className="flex items-center gap-3 p-3 rounded-2xl bg-ios-bg border border-ios-border">
@@ -265,10 +284,10 @@ export function EquipeAcesso() {
                 <p className="text-[12px] text-ios-text-secondary truncate">{c.areas.map(a => NOME_DA_AREA[a]).join(', ')} · até {new Date(c.expira_em).toLocaleDateString('pt-BR')}</p>
               </div>
               <button onClick={() => compartilhar(textoDoConvite(settings.studioName, c.codigo), avisar)} aria-label="Enviar convite" className="w-9 h-9 rounded-xl border border-ios-border text-ios-text-primary flex items-center justify-center"><Share2 size={15} /></button>
-              <button onClick={() => chamar('beautyos_cancelar_convite', { p_codigo: c.codigo }, 'Convite cancelado.')} aria-label="Cancelar convite" className="w-9 h-9 rounded-xl border border-red-400/30 text-red-400 flex items-center justify-center"><Trash2 size={15} /></button>
+              <button onClick={() => chamar('beautyos_cancelar_convite', { p_codigo: c.codigo }, 'Convite cancelado.')} aria-label="Cancelar convite" className="w-9 h-9 rounded-xl border border-red-400/30 text-perigo flex items-center justify-center"><Trash2 size={15} /></button>
             </div>
           ))}
-          <button onClick={() => setNovo({ nome: '', areas: [] })} className="min-h-12 py-1.5 rounded-2xl bg-ios-gold text-[#111214] text-[15px] font-bold flex items-center justify-center gap-2">
+          <button onClick={() => setNovo({ nome: '', areas: [] })} className="min-h-12 py-1.5 rounded-2xl bg-ios-gold text-sobre-destaque text-[15px] font-bold flex items-center justify-center gap-2">
             <UserPlus size={18} /> Convidar pessoa
           </button>
         </section>
@@ -280,14 +299,14 @@ export function EquipeAcesso() {
             <KeyRound size={15} /> Recebi um código de outra equipe
           </button>
         ) : (
-          <button onClick={sair} disabled={ocupado} className="min-h-12 py-1.5 rounded-2xl border border-red-400/30 text-red-400 text-[14px] font-semibold flex items-center justify-center gap-2">
+          <button onClick={sair} disabled={ocupado} className="min-h-12 py-1.5 rounded-2xl border border-red-400/30 text-perigo text-[14px] font-semibold flex items-center justify-center gap-2">
             <LogOut size={16} /> Sair da equipe
           </button>
         )}
       </section>
 
       {novo && (
-        <Modal isOpen onClose={() => setNovo(null)} title="Convidar pessoa">
+        <Modal isOpen onClose={() => setNovo(null)} title="Convidar pessoa" alterado={!!novo.nome || novo.areas.length > 0}>
           <div className="flex flex-col gap-4">
             <label className="flex flex-col gap-1.5 text-[13px] text-ios-text-secondary">
               Nome (opcional, só para você reconhecer)
@@ -297,7 +316,7 @@ export function EquipeAcesso() {
             <p className="text-[13px] text-ios-text-secondary">O que essa pessoa pode ver e fazer:</p>
             <EscolherAreas areas={novo.areas} aoMudar={a => setNovo({ ...novo, areas: a })} />
             <p className="text-[12px] text-ios-text-secondary">Configurações, PIX, mensagens automáticas e a equipe ficam só com você.</p>
-            <button onClick={criarConvite} disabled={ocupado || novo.areas.length === 0} className="min-h-12 py-1.5 rounded-2xl bg-ios-gold text-[#111214] text-[15px] font-bold disabled:opacity-40">
+            <button onClick={criarConvite} disabled={ocupado || novo.areas.length === 0} className="min-h-12 py-1.5 rounded-2xl bg-ios-gold text-sobre-destaque text-[15px] font-bold disabled:opacity-40">
               {ocupado ? 'Criando...' : 'Criar convite'}
             </button>
           </div>
@@ -316,7 +335,7 @@ export function EquipeAcesso() {
               }} className="flex-1 min-h-12 py-1.5 rounded-2xl border border-ios-border text-ios-text-primary text-[14px] font-semibold flex items-center justify-center gap-1.5">
                 <Copy size={16} /> Copiar link
               </button>
-              <button onClick={() => compartilhar(textoDoConvite(settings.studioName, criado), avisar)} className="flex-1 min-h-12 py-1.5 rounded-2xl bg-ios-gold text-[#111214] text-[14px] font-bold flex items-center justify-center gap-1.5">
+              <button onClick={() => compartilhar(textoDoConvite(settings.studioName, criado), avisar)} className="flex-1 min-h-12 py-1.5 rounded-2xl bg-ios-gold text-sobre-destaque text-[14px] font-bold flex items-center justify-center gap-1.5">
                 <Share2 size={16} /> Enviar
               </button>
             </div>
@@ -325,10 +344,10 @@ export function EquipeAcesso() {
       )}
 
       {editando && (
-        <Modal isOpen onClose={() => setEditando(null)} title={`Acesso de ${editando.nome || editando.email || 'pessoa'}`}>
+        <Modal isOpen onClose={() => setEditando(null)} title={`Acesso de ${editando.nome || editando.email || 'pessoa'}`} alterado={[...editando.areas].sort().join() !== [...(membros.find(m => m.user_id === editando.user_id)?.areas ?? [])].sort().join()}>
           <div className="flex flex-col gap-4">
             <EscolherAreas areas={editando.areas} aoMudar={a => setEditando({ ...editando, areas: a })} />
-            <button onClick={salvarAreas} disabled={ocupado} className="min-h-12 py-1.5 rounded-2xl bg-ios-gold text-[#111214] text-[15px] font-bold disabled:opacity-40">Salvar</button>
+            <button onClick={salvarAreas} disabled={ocupado} className="min-h-12 py-1.5 rounded-2xl bg-ios-gold text-sobre-destaque text-[15px] font-bold disabled:opacity-40">Salvar</button>
           </div>
         </Modal>
       )}

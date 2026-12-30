@@ -92,7 +92,7 @@ export function GoogleAgenda() {
         <button
           onClick={conectar}
           disabled={ocupado !== null}
-          className="min-h-14 py-1.5 rounded-2xl bg-ios-gold text-[#111214] text-[15px] font-bold flex items-center justify-center gap-2 disabled:opacity-50"
+          className="min-h-14 py-1.5 rounded-2xl bg-ios-gold text-sobre-destaque text-[15px] font-bold flex items-center justify-center gap-2 disabled:opacity-50"
         >
           {ocupado === 'conectar' ? <Loader2 size={20} className="animate-spin" /> : <CalendarCheck size={20} />}
           Conectar Google Agenda
@@ -107,14 +107,14 @@ export function GoogleAgenda() {
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center gap-3 p-3 rounded-2xl bg-ios-bg border border-ios-border">
-        <span className="w-9 h-9 rounded-xl bg-emerald-700 text-white flex items-center justify-center shrink-0"><CalendarCheck size={18} /></span>
+        <span className="w-9 h-9 rounded-xl bg-emerald-700 text-[#fff] flex items-center justify-center shrink-0"><CalendarCheck size={18} /></span>
         <div className="min-w-0">
           <p className="text-[14px] font-semibold text-ios-text-primary">Google Agenda conectado</p>
           <p className="text-[12px] text-ios-text-secondary truncate">{status.email ?? 'Conta Google'} · agenda "Leshanot"</p>
         </div>
       </div>
       {status.erro && (
-        <p className="text-[12px] text-red-500">Último envio falhou: {status.erro}. Toque em "Enviar agora" para tentar de novo.</p>
+        <p className="text-[12px] text-perigo">Último envio falhou: {status.erro}.{/conecte de novo/.test(status.erro) ? '' : ' Toque em "Enviar agora" para tentar de novo.'}</p>
       )}
       <div className="flex gap-2">
         <button

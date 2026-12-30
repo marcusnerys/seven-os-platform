@@ -2,7 +2,7 @@ import { useStore } from '../lib/store';
 import { getVertical } from '../lib/vertical';
 import { supabase } from '../lib/supabase';
 import { dataLocal, acharPorNome, semAcento, digitosTelefoneBR, formatarTelefoneBR } from '../lib/utils';
-import { openWhatsApp } from '../lib/whatsapp';
+import { linkWhatsApp } from '../lib/whatsapp';
 import { chavePixValida, lerValorEmReais } from '../lib/pix';
 import { areasDaAcao, podeFazer, NOME_DA_AREA } from '../lib/permissoes';
 
@@ -39,12 +39,25 @@ export interface VoiceCommandResult {
   status: 'complete' | 'incomplete';
 }
 
+/**
+ * Nomes que vão para a IA. O servidor recusa pedidos grandes demais: quem
+ * importou a agenda inteira do celular ficava sem assistente. Acima de mil,
+ * só os que têm alguma palavra da frase.
+ */
+const nomesParaContexto = (nomes: string[], fala: string): string[] => {
+  if (nomes.length <= 1000) return nomes;
+  const palavras = semAcento(fala).split(/[^a-z0-9]+/).filter(p => p.length >= 3);
+  return nomes.filter(n => palavras.some(p => semAcento(n).includes(p))).slice(0, 200);
+};
+
 /** O que o comando realmente fez, quando difere do que o Gemini anunciou. */
 export type ResultadoExecucao = {
   mensagem: string;
   pergunta: boolean;
   /** O comando não pôde ser feito (falta configuração, por exemplo). */
   falhou?: boolean;
+  /** Conversa para abrir num toque: aberta sozinha, o navegador bloqueia. */
+  link?: string;
   /** Exclusão: só roda depois de a pessoa tocar em "Excluir". Devolve a frase final. */
   confirmar?: () => Promise<string>;
 } | null;
@@ -55,7 +68,7 @@ export function useVoiceAssistant() {
     try {
       const context = {
         currentTab: store.activeTab,
-        clientNames: store.clients.map(c => c.name),
+        clientNames: nomesParaContexto(store.clients.map(c => c.name), text),
         serviceNames: store.services.map(s => s.name),
         today: dataLocal(),
       };
@@ -72,11 +85,11 @@ export function useVoiceAssistant() {
         // "problema técnico", inclusive a que se resolve tentando de novo.
         const erro = await response.json().catch(() => ({}));
         // Só as frases próprias do servidor (ocupado, sessão expirada, limite
-        // de uso), que estão em português. O 500 chega em inglês.
-        const doServidor = [401, 429, 503].includes(response.status) ? erro?.error : null;
+        // de uso, pedido grande demais). O 500 é erro interno.
+        const doServidor = [401, 413, 429, 503].includes(response.status) ? erro?.error : null;
         return {
           action: 'unknown',
-          message: doServidor || 'Desculpe, tive um problema técnico ao processar sua voz.',
+          message: doServidor || 'Não consegui entender agora. Tente de novo.',
           status: 'complete',
         };
       }
@@ -85,7 +98,9 @@ export function useVoiceAssistant() {
       console.error("Voice Parser Error:", error);
       return {
         action: 'unknown',
-        message: 'Desculpe, tive um problema técnico ao processar sua voz.',
+        message: error instanceof DOMException && error.name === 'AbortError'
+          ? 'O assistente demorou demais. Tente de novo.'
+          : 'Sem conexão com o assistente. Verifique a internet e tente de novo.',
         status: 'complete'
       };
     }
@@ -119,7 +134,7 @@ export function useVoiceAssistant() {
     const SO_COM_AGENDA = ['create_appointment', 'cancel_appointment', 'create_client', 'update_client_notes',
       'update_client_vip', 'create_service', 'search_client', 'send_whatsapp', 'list_inactive_clients', 'delete_client', 'charge_pix'];
     if (!getVertical(store.settings.businessType).hasScheduling && SO_COM_AGENDA.includes(result.action)) {
-      return { mensagem: 'No controle de finanças pessoais não há agenda nem clientes. Posso registrar gastos, receitas ou mostrar o resumo do mês.', pergunta: false };
+      return falhar('No controle de finanças pessoais não há agenda nem clientes. Posso registrar gastos, receitas ou mostrar o resumo do mês.');
     }
     // Conta compartilhada: o banco já recusaria, mas a resposta seria um erro
     // genérico. Aqui a pessoa fica sabendo o porquê.
@@ -128,7 +143,9 @@ export function useVoiceAssistant() {
       return falhar(`Você não tem acesso a ${areas}. Peça para quem é dono do negócio liberar em Mais → Equipe.`);
     }
     const hoje = dataLocal();
-    const dataValida = (d: unknown) => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d);
+    // 31/02 passa na forma e é recusado pelo banco: confere no calendário.
+    const dataValida = (d: unknown) => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) &&
+      new Date(`${d}T12:00:00Z`).getUTCDate() === Number(d.slice(8));
     const horaValida = (h: unknown) => typeof h === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(h);
 
     // Um nome, uma pessoa. Com mais de uma candidata, pergunta em vez de
@@ -139,6 +156,13 @@ export function useVoiceAssistant() {
       if (!item) return { cliente: null, aviso: perguntar(`Não encontrei ${nome} no cadastro. Pode repetir o nome?`) };
       return { cliente: item, aviso: null };
     };
+
+    // "Dia 31" num mês de 30 chega como 31/11. Ignorar a data cancelava o
+    // horário de outro dia; trocar por hoje lançava no dia errado.
+    const USA_DATA = ['create_appointment', 'cancel_appointment', 'create_revenue', 'create_expense', 'delete_transaction'];
+    if (data.date && !dataValida(data.date) && USA_DATA.includes(result.action)) {
+      return perguntar('Essa data não existe. Pode repetir com o dia certo?');
+    }
 
     switch (result.action) {
       case 'create_appointment': {
@@ -206,7 +230,7 @@ export function useVoiceAssistant() {
           a.date >= hoje
         );
 
-        if (candidatos.length === 0) return aviso ?? informar(`Não encontrei agendamento em aberto de ${clientName}.`);
+        if (candidatos.length === 0) return aviso ?? falhar(`Não encontrei agendamento em aberto de ${clientName}.`);
         if (candidatos.length > 1) {
           return perguntar(`${clientName} tem ${candidatos.length} agendamentos em aberto. Qual a data e o horário do que devo cancelar?`);
         }
@@ -219,6 +243,17 @@ export function useVoiceAssistant() {
         const { name, phone } = data;
         if (!name) return perguntar('Qual é o nome da pessoa?');
         const telefone = digitosTelefoneBR(phone || '').length >= 10 ? formatarTelefoneBR(phone) : '';
+        // "Cadastrar Ana Lima" e depois "Ana Lima, 11 98888-7777": completa o
+        // cadastro que ficou sem telefone em vez de criar outro.
+        const semFone = telefone ? store.clients.filter(c => semAcento(c.name) === semAcento(name) && !digitosTelefoneBR(c.phone)) : [];
+        if (semFone.length === 1) {
+          await store.updateClient(semFone[0].id, { phone: telefone });
+          return informar(`Telefone de ${semFone[0].name} completado.`);
+        }
+        // Repetir o comando criava a mesma pessoa duas vezes.
+        const jaExiste = store.clients.some(c => semAcento(c.name) === semAcento(name) &&
+          (!telefone || digitosTelefoneBR(c.phone) === digitosTelefoneBR(telefone)));
+        if (jaExiste) return falhar(`${name} já está no cadastro.`);
         await store.addClient({
           name,
           phone: telefone,
@@ -265,7 +300,7 @@ export function useVoiceAssistant() {
           return perguntar(`Qual é o preço de ${name}?`);
         }
         if (store.services.some(s => semAcento(s.name) === semAcento(name))) {
-          return informar(`Já existe um serviço chamado ${name}.`);
+          return falhar(`Já existe um serviço chamado ${name}.`);
         }
         await store.addService({
           name,
@@ -276,6 +311,11 @@ export function useVoiceAssistant() {
       }
 
       case 'get_daily_summary': {
+        if (!getVertical(store.settings.businessType).hasScheduling) {
+          const somaDeHoje = (tipo: 'revenue' | 'expense') => store.transactions
+            .filter(t => t.date === hoje && t.type === tipo).reduce((soma, t) => soma + t.amount, 0);
+          return informar(`Hoje: entrou R$ ${reais(somaDeHoje('revenue'))}, saiu R$ ${reais(somaDeHoje('expense'))}.`);
+        }
         const todayAppts = store.appointments.filter(a => a.date === hoje && a.status !== 'Cancelado');
         const revenue = store.transactions
           .filter(t => t.date === hoje && t.type === 'revenue')
@@ -288,16 +328,18 @@ export function useVoiceAssistant() {
         return null;
 
       case 'search_client':
+        if (data.clientName) store.setModalToOpen(null, { busca: String(data.clientName) });
         store.setActiveTab('clients');
         return null;
 
       case 'show_financial_summary': {
-        const monthStart = hoje.substring(0, 7) + '-01';
+        // Só este mês: parcelas e contas futuras já lançadas entravam na soma.
+        const mes = hoje.slice(0, 7);
         const monthRevenue = store.transactions
-          .filter(t => t.type === 'revenue' && t.date >= monthStart)
+          .filter(t => t.type === 'revenue' && t.date.startsWith(mes))
           .reduce((sum, t) => sum + t.amount, 0);
         const monthExpenses = store.transactions
-          .filter(t => t.type === 'expense' && t.date >= monthStart)
+          .filter(t => t.type === 'expense' && t.date.startsWith(mes))
           .reduce((sum, t) => sum + t.amount, 0);
         return informar(`Este mês: receitas R$ ${reais(monthRevenue)}, despesas R$ ${reais(monthExpenses)}, resultado R$ ${reais(monthRevenue - monthExpenses)}.`);
       }
@@ -329,8 +371,9 @@ export function useVoiceAssistant() {
 
         // Montava wa.me com os dígitos crus, sem o 55: "(11) 99999-8888"
         // virava wa.me/11999998888, que o WhatsApp lê como número dos EUA.
-        const abriu = openWhatsApp(cliente.phone, `Olá ${cliente.name}! Passo para confirmar seu horário.`);
-        return abriu ? null : informar(`${cliente.name} não tem um telefone válido no cadastro.`);
+        const link = linkWhatsApp(cliente.phone, `Olá, ${cliente.name}! Passo para confirmar seu horário.`);
+        if (!link) return falhar(`${cliente.name} não tem um telefone válido no cadastro.`);
+        return { mensagem: `A mensagem para ${cliente.name} está pronta.`, pergunta: false, link };
       }
 
       // Excluir nunca acontece direto da fala: um nome mal ouvido apagaria a
@@ -370,7 +413,7 @@ export function useVoiceAssistant() {
           palavras.every(p => semAcento(`${t.description} ${t.category}`).includes(p)) &&
           (!dataValida(date) || t.date === date)
         );
-        if (candidatos.length === 0) return informar('Não encontrei esse lançamento no financeiro.');
+        if (candidatos.length === 0) return falhar('Não encontrei esse lançamento no financeiro.');
         if (candidatos.length > 1) {
           return perguntar(`Encontrei ${candidatos.length} lançamentos assim. Diga a data ou a descrição para eu achar o certo.`);
         }
@@ -397,7 +440,9 @@ export function useVoiceAssistant() {
         if (!clientName) return perguntar('Quem devo cobrar?');
         if (!valor) return perguntar(`Qual o valor da cobrança de ${clientName}?`);
         if (!chavePixValida(store.settings.pixChave ?? '')) {
-          return falhar('Cadastre sua chave PIX em Mais → Configurações para eu poder cobrar.');
+          return falhar(store.papel === 'dono'
+            ? 'Cadastre sua chave PIX em Mais → Configurações para eu poder cobrar.'
+            : 'Peça ao dono do negócio para cadastrar a chave PIX em Mais → Configurações.');
         }
         const { cliente, aviso } = acharCliente(clientName);
         if (!cliente) return aviso;
@@ -405,8 +450,9 @@ export function useVoiceAssistant() {
         return informar(`Confira a cobrança de R$ ${reais(valor)} para ${cliente.name} e toque em Enviar.`);
       }
 
+      // A IA devolveu uma ação que o app não faz: dizia "Feito" sem nada ter mudado.
       default:
-        return null;
+        return falhar('Não entendi. Diga um comando por vez.');
     }
   };
 

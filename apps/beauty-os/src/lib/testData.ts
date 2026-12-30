@@ -18,11 +18,11 @@ export async function seedTestData(userId: string) {
   }
 
   const clients = [
-    { name: 'Mariana Silva', phone: '11999998888', email: 'mariana@example.com', spent: 0, visits: 0, last_visit: '', is_vip: true, tags: ['Frequente', 'Cabelo'], notes: 'Gosta de café sem açúcar.' },
-    { name: 'Beatriz Oliveira', phone: '11988887777', email: 'beatriz@example.com', spent: 0, visits: 0, last_visit: '', is_vip: false, tags: ['Novo'], notes: 'Primeira vez no estúdio.' },
-    { name: 'Ana Costa', phone: '11977776666', email: 'ana.costa@example.com', spent: 0, visits: 0, last_visit: '', is_vip: true, tags: ['VIP', 'Cílios'], notes: 'Cliente antiga.' },
-    { name: 'Juliana Paes', phone: '11966665555', email: 'ju@example.com', spent: 0, visits: 0, last_visit: '', is_vip: false, tags: ['Instagram'], notes: '' },
-    { name: 'Fernanda Lima', phone: '11955554444', email: 'fe@example.com', spent: 0, visits: 0, last_visit: '', is_vip: false, tags: ['Retorno'], notes: '' }
+    { name: 'Mariana Silva', phone: '11999998888', email: 'mariana@example.com', spent: 0, visits: 0, is_vip: true, tags: ['Frequente', 'Cabelo'], notes: 'Gosta de café sem açúcar.' },
+    { name: 'Beatriz Oliveira', phone: '11988887777', email: 'beatriz@example.com', spent: 0, visits: 0, is_vip: false, tags: ['Novo'], notes: 'Primeira vez no estúdio.' },
+    { name: 'Ana Costa', phone: '11977776666', email: 'ana.costa@example.com', spent: 0, visits: 0, is_vip: true, tags: ['VIP', 'Cílios'], notes: 'Cliente antiga.' },
+    { name: 'Juliana Paes', phone: '11966665555', email: 'ju@example.com', spent: 0, visits: 0, is_vip: false, tags: ['Instagram'], notes: '' },
+    { name: 'Fernanda Lima', phone: '11955554444', email: 'fe@example.com', spent: 0, visits: 0, is_vip: false, tags: ['Retorno'], notes: '' }
   ];
 
   const clientIds: string[] = [];
@@ -104,12 +104,12 @@ export async function clearAllData(userId: string) {
     'beautyos_appointments',
     'beautyos_transactions',
     'beautyos_services',
-    'beautyos_automation_templates',
     'beautyos_notifications',
     'beautyos_automation_logs',
   ];
 
   for (const table of tables) {
-    await supabase.from(table).delete().eq('empresa_id', userId);
+    const { error } = await supabase.from(table).delete().eq('empresa_id', userId);
+    if (error) throw error;
   }
 }

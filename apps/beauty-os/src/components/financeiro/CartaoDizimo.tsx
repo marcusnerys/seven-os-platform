@@ -1,11 +1,10 @@
 import * as React from 'react';
-import { Check, HandHeart, Settings2 } from 'lucide-react';
+import { Check, Settings2 } from 'lucide-react';
 import { useStore } from '../../lib/store';
-import { dataLocal } from '../../lib/utils';
+import { dataLocal, reais } from '../../lib/utils';
 import { dizimo, type Periodo } from '../../lib/financeiro';
 import { GlassCard } from '../UI';
 
-const reais = (v: number) => `R$ ${v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 /**
  * Dízimo do período: o percentual das receitas (10% por padrão), quanto já
@@ -61,12 +60,11 @@ export function CartaoDizimo({ periodo }: { periodo: Periodo }) {
     <GlassCard className="p-5 border-none rounded-[22px] flex flex-col gap-3">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <HandHeart size={18} className="text-ios-gold" />
-          <span className="text-[15px] font-bold text-ios-text-primary">Dízimo</span>
-          <span className="text-[12px] text-ios-text-secondary">{pct.toLocaleString('pt-BR')}% das receitas</span>
+          <span className="text-[17px] font-semibold text-ios-text-primary">Dízimo</span>
+          <span className="text-[14px] text-ios-text-secondary">{pct.toLocaleString('pt-BR')}% das receitas</span>
         </div>
         {ehDono && (
-          <button onClick={() => setAjustando(v => !v)} aria-label="Ajustar dízimo" className="w-9 h-9 -mr-2 rounded-full flex items-center justify-center text-ios-text-secondary">
+          <button onClick={() => setAjustando(v => !v)} aria-label="Ajustar dízimo" className="w-11 h-11 -mr-3 rounded-full flex items-center justify-center text-ios-text-secondary">
             <Settings2 size={17} />
           </button>
         )}
@@ -83,13 +81,13 @@ export function CartaoDizimo({ periodo }: { periodo: Periodo }) {
               className="w-20 h-10 px-3 rounded-xl bg-ios-surface border border-ios-border text-ios-text-primary text-[16px] focus:outline-none focus:border-ios-gold/50"
             />
             %
-            <button onClick={salvarPercentual} className="ml-auto min-h-10 py-1.5 px-4 rounded-xl bg-ios-gold text-[#111214] text-[13px] font-bold">Salvar</button>
+            <button onClick={salvarPercentual} className="ml-auto min-h-10 py-1.5 px-4 rounded-xl bg-ios-gold text-sobre-destaque text-[13px] font-bold">Salvar</button>
           </label>
           <button
             onClick={() => updateSettings({ dizimoAtivo: false }).catch(() => setToast({ message: 'Não consegui salvar.', type: 'error' }))}
             className="self-start text-[12px] text-ios-text-secondary underline underline-offset-2 py-1"
           >
-            Não devolvo dízimo — ocultar este cartão
+            Não devolvo dízimo, ocultar este cartão
           </button>
         </div>
       )}
@@ -115,12 +113,12 @@ export function CartaoDizimo({ periodo }: { periodo: Periodo }) {
             <button
               onClick={registrar}
               disabled={registrando}
-              className="min-h-11 py-1.5 rounded-2xl bg-ios-gold text-[#111214] text-[14px] font-bold disabled:opacity-50"
+              className="min-h-11 py-1.5 rounded-2xl bg-ios-gold text-sobre-destaque text-[14px] font-bold disabled:opacity-50"
             >
               {registrando ? 'Registrando...' : `Registrar dízimo de ${reais(falta)}`}
             </button>
           ) : (
-            <p className="flex items-center gap-1.5 text-[14px] font-semibold text-emerald-500">
+            <p className="flex items-center gap-1.5 text-[14px] font-semibold text-entrou">
               <Check size={16} /> Dízimo deste período em dia
             </p>
           )}

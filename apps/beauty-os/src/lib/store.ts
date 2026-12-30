@@ -5,7 +5,8 @@ import { supabase, OperationType, handleSupabaseError } from './supabase';
 import { logger } from './qa/logger';
 import { perfMonitor } from './qa/performance';
 import type { BusinessType } from './vertical';
-import { dataLocal, novoUUID } from './utils';
+import { dataLocal, digitosTelefoneBR, novoUUID, reais, semAcento } from './utils';
+import { horarioLivre, receitaJaLancada } from './agenda';
 import { AREAS, type Area, type Papel } from './permissoes';
 
 export type AppointmentStatus = 'Confirmado' | 'Pendente' | 'Cancelado' | 'Concluído';
@@ -186,10 +187,15 @@ interface AppStore {
   clients: Client[];
   appointments: Appointment[];
   transactions: Transaction[];
+  /** Falso até a primeira leitura: lista vazia não quer dizer Financeiro vazio. */
+  transacoesLidas: boolean;
+  /** Primeira leitura de clientes, agenda e lançamentos. Enquanto não termina, lista vazia não quer dizer "nenhum". */
+  carga: 'lendo' | 'pronta' | 'falhou';
   services: Service[];
   notifications: Notification[];
   automationTemplates: AutomationTemplate[];
-  automationLogs: string[];
+  /** null até a primeira leitura: sem isso, o aviso já tratado voltava ao abrir o app. */
+  automationLogs: string[] | null;
   settings: Settings;
   modalToOpen: 'appointment' | 'client' | 'revenue' | 'expense' | null;
   modalData: any | null;
@@ -241,7 +247,8 @@ interface AppStore {
   updateAppointmentStatus: (id: string, status: AppointmentStatus) => Promise<void>;
   deleteAppointment: (id: string) => Promise<void>;
 
-  addTransaction: (transaction: Omit<Transaction, 'id'>) => Promise<void>;
+  /** Com `id` repetido devolve false: esse lançamento já existe. */
+  addTransaction: (transaction: Omit<Transaction, 'id'> & { id?: string }) => Promise<boolean>;
   deleteTransaction: (id: string) => Promise<void>;
 
   addNotification: (notification: Omit<Notification, 'id'>) => Promise<void>;
@@ -305,6 +312,21 @@ async function reduzirImagem(arquivo: File, lado: number): Promise<Blob> {
   );
 }
 
+const ordemAlfabetica = new Intl.Collator('pt-BR', { sensitivity: 'base', numeric: true });
+/** O banco devolve por id, que é sorteado: achar alguém exigia ler a lista toda. */
+const porNome = (clientes: Client[]) => [...clientes].sort((a, b) => ordemAlfabetica.compare(a.name.trim(), b.name.trim()));
+
+/** Cadastro de quem reservou pelo link. Com telefone dividido pela família, o nome decide. */
+function clienteDoTelefone(clientes: Client[], telefone?: string, nome?: string): Client | undefined {
+  const digitos = digitosTelefoneBR(telefone ?? '');
+  if (digitos.length < 10) return undefined;
+  const mesmos = clientes.filter(c => digitosTelefoneBR(c.phone) === digitos);
+  return mesmos.find(c => semAcento(c.name) === semAcento(nome ?? '')) ?? (mesmos.length === 1 ? mesmos[0] : undefined);
+}
+
+/** Outra pessoa da equipe concluiu este atendimento antes: nada foi lançado de novo. */
+export class JaConcluido extends Error {}
+
 export const useStore = create<AppStore>()(
   persist(
     (set, get) => {
@@ -313,14 +335,18 @@ export const useStore = create<AppStore>()(
       // Receita já lançada nesta sessão, por agendamento. Se a receita entra
       // e o passo seguinte falha, a nova tentativa não pode lançar de novo.
       const receitaLancada = new Set<string>();
+      // Idem para a visita e o gasto somados no cadastro do cliente.
+      const clienteSomado = new Set<string>();
 
       // Antes da equipe ser lida, e em toda conta de uma pessoa só, a empresa
       // é o próprio login.
       const empresaDe = (user: User) => get().empresaId ?? user.id;
 
       const VAZIO = {
-        clients: [], appointments: [], transactions: [],
-        services: [], notifications: [], automationTemplates: [], automationLogs: [],
+        clients: [], appointments: [], transactions: [], transacoesLidas: false, carga: 'lendo' as const,
+        services: [], notifications: [], automationTemplates: [], automationLogs: null,
+        // Janela ou cobrança pendente é de quem estava usando.
+        modalToOpen: null, modalData: null, cobrancaPendente: null,
         settings: { studioName: 'Meu Negócio', location: 'São Paulo, BR', currency: 'BRL', businessType: 'generic' as BusinessType },
       };
 
@@ -361,7 +387,7 @@ export const useStore = create<AppStore>()(
 
       // A carga inicial não era esperada por ninguém: falhando, a rejeição
       // sumia e a tela mostrava listas vazias como se não houvesse dados.
-      const carregar = (promessa: Promise<void>) =>
+      const carregar = (promessa: Promise<unknown>) =>
         promessa.catch(() => {
           set({ toast: { message: 'Não foi possível carregar tudo. Verifique a internet, feche e abra o app.', type: 'error' } });
         });
@@ -373,20 +399,23 @@ export const useStore = create<AppStore>()(
         const minha = geracao;
         const setSeAtual: typeof set = (parcial) => { if (minha === geracao) set(parcial); };
 
-        carregar(fetchAndSet('beautyos_clients', empresaId, (rows: Client[]) => setSeAtual({ clients: rows }), fromSnakeCaseClient));
-        carregar(fetchAndSet('beautyos_appointments', empresaId, (rows: Appointment[]) => setSeAtual({ appointments: rows }), fromSnakeCaseAppointment, 'time'));
-        carregar(fetchAndSet('beautyos_transactions', empresaId, (rows: Transaction[]) => setSeAtual({ transactions: rows }), fromSnakeCaseTransaction, 'date'));
-        carregar(fetchAndSet('beautyos_services', empresaId, (rows: Service[]) => setSeAtual({ services: rows }), (r) => ({ id: r.id, name: r.name, price: Number(r.price) || 0, duration: r.duration } as Service)));
-        carregar(fetchAndSet('beautyos_automation_templates', empresaId, (rows: AutomationTemplate[]) => setSeAtual({ automationTemplates: rows }), fromSnakeCaseAutomation));
-        carregar(fetchAndSet('beautyos_notifications', empresaId, (rows: Notification[]) => setSeAtual({ notifications: rows }), fromSnakeCaseNotification, 'criado_em'));
-        // Os registros de automação nunca eram lidos. O aviso de aniversário
-        // conferia "já tratei hoje?" numa lista sempre vazia e voltava a cada
-        // 15 minutos, mesmo depois de Ignorar ou de mandar os parabéns.
-        carregar(fetchAndSet('beautyos_automation_logs', empresaId, (rows: string[]) => setSeAtual({ automationLogs: rows }), (r) => r.id as string));
+        const ler = {
+          beautyos_clients: () => fetchAndSet('beautyos_clients', empresaId, (rows: Client[]) => setSeAtual({ clients: porNome(rows) }), fromSnakeCaseClient),
+          beautyos_appointments: () => fetchAndSet('beautyos_appointments', empresaId, (rows: Appointment[]) => setSeAtual({ appointments: rows }), fromSnakeCaseAppointment, 'time'),
+          beautyos_transactions: () => fetchAndSet('beautyos_transactions', empresaId, (rows: Transaction[]) => setSeAtual({ transactions: rows, transacoesLidas: true }), fromSnakeCaseTransaction, 'date'),
+          beautyos_services: () => fetchAndSet('beautyos_services', empresaId, (rows: Service[]) => setSeAtual({ services: rows }), (r) => ({ id: r.id, name: r.name, price: Number(r.price) || 0, duration: r.duration } as Service)),
+          beautyos_automation_templates: () => fetchAndSet('beautyos_automation_templates', empresaId, (rows: AutomationTemplate[]) => setSeAtual({ automationTemplates: rows }), fromSnakeCaseAutomation),
+          beautyos_notifications: () => fetchAndSet('beautyos_notifications', empresaId, (rows: Notification[]) => setSeAtual({ notifications: rows }), fromSnakeCaseNotification, 'criado_em'),
+          // Os registros de automação nunca eram lidos. O aviso de aniversário
+          // conferia "já tratei hoje?" numa lista sempre vazia e voltava a cada
+          // 15 minutos, mesmo depois de Ignorar ou de mandar os parabéns.
+          beautyos_automation_logs: () => fetchAndSet('beautyos_automation_logs', empresaId, (rows: string[]) => setSeAtual({ automationLogs: rows }), (r) => r.id as string),
+        };
 
         // Relida quando o dono muda algo: com várias pessoas na equipe, a chave
         // PIX corrigida num aparelho precisa chegar à cobrança dos outros.
-        const lerConfiguracoes = () => supabase.from('beautyos_settings').select('*').eq('empresa_id', empresaId).maybeSingle().then(({ data, error }) => {
+        let falhasDeConfig = 0;
+        const lerConfiguracoes = (): PromiseLike<void> => supabase.from('beautyos_settings').select('*').eq('empresa_id', empresaId).maybeSingle().then(({ data, error }) => {
           // Sem olhar o `error`, qualquer falha de leitura (rede oscilando, token
           // renovando) era lida como "não existe linha" e o negócio voltava a se
           // chamar "Meu Negócio" no vertical genérico. Pior: se a pessoa
@@ -394,6 +423,11 @@ export const useStore = create<AppStore>()(
           // esse nome falso por cima do real. Na falha, mantém o que já está.
           if (error) {
             console.error('Falha ao ler as configurações:', error.message);
+            // Sem a primeira leitura não dá para salvar nada em Mais: insiste.
+            if (!get().configLoaded && minha === geracao) {
+              if (falhasDeConfig++ < 5) setTimeout(() => { if (minha === geracao) void lerConfiguracoes(); }, 3000 * falhasDeConfig);
+              else set({ toast: { message: 'Não consegui ler suas configurações. Verifique a internet e abra o app de novo.', type: 'error' } });
+            }
             return;
           }
           if (data) {
@@ -436,7 +470,18 @@ export const useStore = create<AppStore>()(
             setSeAtual({ settings: defaults, configLoaded: true });
           }
         });
-        void lerConfiguracoes();
+        // Com a internet lenta, a tela afirmava "Nenhum horário hoje" e "Nenhum
+        // cliente ainda" antes de os dados chegarem.
+        const { beautyos_clients, beautyos_appointments, beautyos_transactions, ...resto } = ler;
+        const lerEssenciais = async () => {
+          const lidas = await Promise.allSettled([beautyos_clients(), beautyos_appointments(), beautyos_transactions(), lerConfiguracoes()]);
+          if (lidas.every(l => l.status === 'fulfilled')) return setSeAtual({ carga: 'pronta' });
+          // Já havia dados na tela: fica com eles e só avisa.
+          if (get().carga === 'pronta') throw new Error('leitura incompleta');
+          setSeAtual({ carga: 'falhou' });
+        };
+        void carregar(lerEssenciais());
+        Object.values(resto).forEach(l => void carregar(l()));
 
         // Uma rajada de mudanças vira uma leitura só. Cada evento recarregava
         // a tabela inteira: importar 500 contatos eram 500 recargas da lista
@@ -448,29 +493,26 @@ export const useStore = create<AppStore>()(
             espera = setTimeout(() => { if (minha === geracao) recarregar(); }, 400);
           };
         };
-        realtimeChannel = supabase
-          .channel(`empresa-${empresaId}`)
-          .on('postgres_changes', { event: '*', schema: 'public', table: 'beautyos_clients', filter: `empresa_id=eq.${empresaId}` },
-            emLote(() => fetchAndSet('beautyos_clients', empresaId, (rows: Client[]) => setSeAtual({ clients: rows }), fromSnakeCaseClient)))
-          .on('postgres_changes', { event: '*', schema: 'public', table: 'beautyos_appointments', filter: `empresa_id=eq.${empresaId}` },
-            emLote(() => fetchAndSet('beautyos_appointments', empresaId, (rows: Appointment[]) => setSeAtual({ appointments: rows }), fromSnakeCaseAppointment, 'time')))
-          .on('postgres_changes', { event: '*', schema: 'public', table: 'beautyos_transactions', filter: `empresa_id=eq.${empresaId}` },
-            emLote(() => fetchAndSet('beautyos_transactions', empresaId, (rows: Transaction[]) => setSeAtual({ transactions: rows }), fromSnakeCaseTransaction, 'date')))
-          .on('postgres_changes', { event: '*', schema: 'public', table: 'beautyos_notifications', filter: `empresa_id=eq.${empresaId}` },
-            emLote(() => fetchAndSet('beautyos_notifications', empresaId, (rows: Notification[]) => setSeAtual({ notifications: rows }), fromSnakeCaseNotification, 'criado_em')))
-          // Serviços e automações também precisam escutar: sem isto, cadastrar
-          // ou apagar um serviço mostrava o toast de sucesso mas a lista não
-          // mudava, e a pessoa repetia a operação achando que não tinha salvo.
-          .on('postgres_changes', { event: '*', schema: 'public', table: 'beautyos_services', filter: `empresa_id=eq.${empresaId}` },
-            emLote(() => fetchAndSet('beautyos_services', empresaId, (rows: Service[]) => setSeAtual({ services: rows }), (r) => ({ id: r.id, name: r.name, price: Number(r.price) || 0, duration: r.duration } as Service))))
-          .on('postgres_changes', { event: '*', schema: 'public', table: 'beautyos_automation_templates', filter: `empresa_id=eq.${empresaId}` },
-            emLote(() => fetchAndSet('beautyos_automation_templates', empresaId, (rows: AutomationTemplate[]) => setSeAtual({ automationTemplates: rows }), fromSnakeCaseAutomation)))
-          .on('postgres_changes', { event: '*', schema: 'public', table: 'beautyos_settings', filter: `empresa_id=eq.${empresaId}` },
-            emLote(() => { void lerConfiguracoes(); }))
-          // Envio de aniversário feito num aparelho não pode ser oferecido de novo no outro.
-          .on('postgres_changes', { event: '*', schema: 'public', table: 'beautyos_automation_logs', filter: `empresa_id=eq.${empresaId}` },
-            emLote(() => fetchAndSet('beautyos_automation_logs', empresaId, (rows: string[]) => setSeAtual({ automationLogs: rows }), (r) => r.id as string)))
-          .subscribe();
+        const canal = supabase.channel(`empresa-${empresaId}`);
+        realtimeChannel = canal;
+        // Toda tabela lida também é escutada: sem isto, cadastrar um serviço
+        // mostrava o aviso de sucesso mas a lista não mudava, e a pessoa
+        // repetia a operação achando que não tinha salvo.
+        const recarregar = { ...ler, beautyos_settings: async () => { await lerConfiguracoes(); } };
+        for (const [table, reler] of Object.entries(recarregar)) {
+          canal.on('postgres_changes', { event: '*', schema: 'public', table, filter: `empresa_id=eq.${empresaId}` },
+            emLote(() => { reler().catch(() => {}); }));
+        }
+        // Enquanto a conexão está caída os eventos se perdem. Sem reler na
+        // volta, a reserva feita nesse intervalo não aparecia, e o dono marcava
+        // outra pessoa no mesmo horário.
+        let conectou = false;
+        canal.subscribe(status => {
+          if (status !== 'SUBSCRIBED' || minha !== geracao) return;
+          if (get().carga === 'falhou') void lerEssenciais();
+          if (conectou) Object.values(recarregar).forEach(l => { l().catch(() => {}); });
+          conectou = true;
+        });
       };
 
       type Equipe = { empresaId: string; papel: Papel; areas: Area[] };
@@ -504,6 +546,7 @@ export const useStore = create<AppStore>()(
           // Rede oscilando: mantém o que já sabia. Sem saber de qual empresa a
           // pessoa é, não abre nada (nem o questionário de dono) e tenta de novo.
           if (!empresaId) {
+            set({ carga: 'falhou' });
             if (tentativas++ < 5) setTimeout(() => { if (get().user?.id === user.id) void entrar(user); }, 3000 * tentativas);
             else set({ toast: { message: 'Não consegui carregar sua conta. Verifique a internet e abra o app de novo.', type: 'error' } });
             return;
@@ -547,6 +590,11 @@ export const useStore = create<AppStore>()(
             hasOnboarded: false,
             hasChosenTheme: false,
             configLoaded: false,
+            // Quem entra em seguida começa no início e com o tema padrão.
+            activeTab: 'dashboard',
+            isVoiceActive: false,
+            themeAccent: '#D4AF37',
+            themeBg: 'dark',
           });
         }
       });
@@ -558,10 +606,12 @@ export const useStore = create<AppStore>()(
         clients: [],
         appointments: [],
         transactions: [],
+        transacoesLidas: false,
+        carga: 'lendo',
         services: [],
         notifications: [],
         automationTemplates: [],
-        automationLogs: [],
+        automationLogs: null,
         settings: {
           studioName: 'Meu Negócio',
           location: 'São Paulo, BR',
@@ -662,6 +712,7 @@ export const useStore = create<AppStore>()(
           try {
             const { error } = await supabase.from('beautyos_clients').update(toSnakeCaseClient(updates)).eq('id', id).eq('empresa_id', empresaDe(user));
             if (error) throw error;
+            set(s => ({ clients: porNome(s.clients.map(c => (c.id === id ? { ...c, ...updates } : c))) }));
           } catch (error) {
             handleSupabaseError(error, OperationType.UPDATE, `beautyos_clients/${id}`);
           }
@@ -700,12 +751,7 @@ export const useStore = create<AppStore>()(
             let finalClientId = appointment.clientId;
 
             if (appointment.clientId === 'public-booking' || !appointment.clientId) {
-              // Sem telefone não há como casar: '' === '' ligava o
-              // agendamento de uma pessoa nova ao primeiro cliente sem
-              // telefone da base, com o nome de outra pessoa.
-              const existingClient = appointment.clientPhone
-                ? clients.find(c => c.phone && c.phone === appointment.clientPhone)
-                : undefined;
+              const existingClient = clienteDoTelefone(clients, appointment.clientPhone, appointment.clientName);
               if (existingClient) {
                 finalClientId = existingClient.id;
               } else if (appointment.clientName && appointment.clientPhone) {
@@ -748,13 +794,15 @@ export const useStore = create<AppStore>()(
             perfMonitor.recordFirebaseLatency(performance.now() - startTime);
             logger.info('Booking', 'Agendamento criado com sucesso', { client: appointment.clientName, service: appointment.service });
 
+            // O aviso é acessório: falhando, o horário já está marcado. Dizer
+            // "Erro ao salvar" fazia a pessoa marcar de novo e bater com ela mesma.
             await addNotification({
               title: 'Novo agendamento',
-              message: `${appointment.service} em ${new Date(appointment.date + 'T12:00:00').toLocaleDateString()} às ${appointment.time}`,
+              message: `${appointment.service} em ${new Date(appointment.date + 'T12:00:00').toLocaleDateString('pt-BR')} às ${appointment.time}`,
               type: 'booking',
               read: false,
               createdAt: new Date().toISOString(),
-            });
+            }).catch(() => {});
 
             get().setToast({ message: "Agendamento realizado com sucesso!", type: 'success' });
           } catch (error) {
@@ -793,8 +841,10 @@ export const useStore = create<AppStore>()(
             if (updates.price !== undefined) payload.price = updates.price;
             if (updates.notes !== undefined) payload.notes = updates.notes;
 
-            const { error } = await supabase.from('beautyos_appointments').update(payload).eq('id', id).eq('empresa_id', empresaDe(user));
+            // Concluído já virou receita. O formulário podia estar aberto quando outra pessoa concluiu.
+            const { data, error } = await supabase.from('beautyos_appointments').update(payload).eq('id', id).eq('empresa_id', empresaDe(user)).neq('status', 'Concluído').select('id');
             if (error) throw error;
+            if (!data?.length) throw new Error('Este atendimento já foi concluído ou não existe mais.');
           } catch (error) {
             handleSupabaseError(error, OperationType.UPDATE, `beautyos_appointments/${id}`);
           }
@@ -804,8 +854,13 @@ export const useStore = create<AppStore>()(
           const user = get().user;
           if (!user) return;
           try {
-            const { error } = await supabase.from('beautyos_appointments').update({ status }).eq('id', id).eq('empresa_id', empresaDe(user));
+            let q = supabase.from('beautyos_appointments').update({ status }).eq('id', id).eq('empresa_id', empresaDe(user));
+            // Concluído tem receita lançada. Alguém da equipe pode ter concluído
+            // agora mesmo, com a tela desta pessoa ainda mostrando "Confirmado".
+            if (status !== 'Concluído') q = q.neq('status', 'Concluído');
+            const { data, error } = await q.select('id');
             if (error) throw error;
+            if (!data?.length) throw new Error('Este atendimento já foi concluído ou não existe mais.');
           } catch (error) {
             handleSupabaseError(error, OperationType.UPDATE, `beautyos_appointments/${id}`);
           }
@@ -825,19 +880,28 @@ export const useStore = create<AppStore>()(
 
         addTransaction: async (transaction) => {
           const user = get().user;
-          if (!user) return;
+          if (!user) return false;
           try {
-            const { error } = await supabase.from('beautyos_transactions').insert({
-              empresa_id: empresaDe(user),
-              amount: transaction.amount,
+            // A lista muda aqui, sem esperar o realtime: nesse intervalo o botão
+            // do dízimo voltava ativo com o valor antigo e gravava em dobro.
+            // O id nasce no aparelho porque quem só tem a Agenda lança receita
+            // mas não pode ler de volta.
+            const nova: Transaction = {
+              id: transaction.id ?? novoUUID(),
+              amount: Math.round(transaction.amount * 100) / 100,
               type: transaction.type,
               category: transaction.category,
               date: transaction.date,
               description: transaction.description,
-            });
+            };
+            const { error } = await supabase.from('beautyos_transactions').insert({ ...nova, empresa_id: empresaDe(user) });
+            if (error?.code === '23505' && transaction.id) return false;
             if (error) throw error;
+            set(s => ({ transactions: s.transactions.some(x => x.id === nova.id) ? s.transactions : [...s.transactions, nova] }));
+            return true;
           } catch (error) {
             handleSupabaseError(error, OperationType.CREATE, 'beautyos_transactions');
+            return false;
           }
         },
 
@@ -907,6 +971,15 @@ export const useStore = create<AppStore>()(
           concluindo.add(id);
 
           try {
+            // A tela pode estar atrasada: alguém da equipe concluiu em outro aparelho.
+            const { data: noBanco, error: erroDaLeitura } = await supabase.from('beautyos_appointments')
+              .select('status').eq('id', id).eq('empresa_id', empresaDe(user)).maybeSingle();
+            if (erroDaLeitura) throw erroDaLeitura;
+            if (noBanco?.status === 'Concluído') {
+              set(s => ({ appointments: s.appointments.map(a => (a.id === id ? { ...a, status: 'Concluído' as const } : a)) }));
+              throw new JaConcluido('Este atendimento já tinha sido concluído.');
+            }
+
             // A receita entra ANTES de marcar como concluído. Na ordem inversa,
             // uma falha aqui deixava o atendimento "Concluído" sem o dinheiro
             // lançado — e o botão de concluir some depois disso, então não havia
@@ -915,32 +988,35 @@ export const useStore = create<AppStore>()(
             // Tentar de novo depois de "Erro ao concluir" lançava a receita
             // outra vez: ela tinha entrado e só o passo seguinte falhara.
             const descricao = `Conclusão: ${appointment.service} - ${appointment.clientName || 'Cliente'}`;
-            const jaLancada = receitaLancada.has(id) || get().transactions.some(t =>
-              t.type === 'revenue' && t.date === appointment.date && t.description === descricao && t.amount === appointment.price
-            );
-            if (!jaLancada) {
-              await addTransaction({
+            if (!receitaLancada.has(id) && !receitaJaLancada(appointment, descricao, get().transactions, get().appointments, receitaLancada)) {
+              // O id do atendimento é o da receita: a segunda conclusão, de outro
+              // aparelho ou depois de reabrir o app, é recusada pelo banco.
+              const entrou = await addTransaction({
+                id,
                 amount: appointment.price,
                 type: 'revenue',
                 category: 'Serviço',
                 date: appointment.date,
                 description: descricao,
               });
-              receitaLancada.add(id);
+              if (entrou) receitaLancada.add(id);
             }
 
-            await updateAppointmentStatus(id, 'Concluído');
-
-            if (appointment.clientId && appointment.clientId !== 'public-booking') {
-              const client = get().clients.find(c => c.id === appointment.clientId);
-              if (client) {
+            // O cadastro vem antes do status pelo mesmo motivo da receita:
+            // concluído, o botão some e não há como refazer.
+            const client = get().clients.find(c => c.id === appointment.clientId)
+              ?? clienteDoTelefone(get().clients, appointment.clientPhone, appointment.clientName);
+            // Só soma a visita quando a receita entrou nesta sessão: se ela já
+            // existia, a visita também já foi contada.
+            if (client && receitaLancada.has(id) && !clienteSomado.has(id)) {
                 const visitas = (client.visits || 0) + 1;
                 const gasto = (client.spent || 0) + appointment.price;
 
-                await updateClient(appointment.clientId, {
+                await updateClient(client.id, {
                   spent: gasto,
                   visits: visitas,
-                  lastVisit: appointment.date,
+                  // Concluir hoje um atendimento antigo não pode voltar a data.
+                  lastVisit: client.lastVisit && client.lastVisit > appointment.date ? client.lastVisit : appointment.date,
                   // VIP é conquista, não estado recalculado. Antes eram duas
                   // regras em telas diferentes: a de Clientes promovia por
                   // gasto e esta rebaixava por visita, então quem passava dos
@@ -948,16 +1024,18 @@ export const useStore = create<AppStore>()(
                   // atendimento seguinte, sem nada na tela explicando.
                   isVIP: client.isVIP || visitas >= VISITAS_PARA_VIP || gasto >= GASTO_PARA_VIP,
                 });
-              }
+                clienteSomado.add(id);
             }
+
+            await updateAppointmentStatus(id, 'Concluído');
 
             await addNotification({
               title: 'Atendimento concluído',
-              message: `Financeiro atualizado: +R$ ${appointment.price}`,
+              message: `Financeiro atualizado: +${reais(appointment.price)}`,
               type: 'financial',
               read: false,
               createdAt: new Date().toISOString(),
-            });
+            }).catch(() => {});
 
             get().setToast({ message: "Atendimento concluído e registrado!", type: 'success' });
           } catch (error) {
@@ -971,26 +1049,8 @@ export const useStore = create<AppStore>()(
           }
         },
 
-        isSlotAvailable: (date, time, duration, excludeId) => {
-          const { appointments } = get();
-
-          const timeToMinutes = (t: string) => {
-            const [h, m] = t.split(':').map(Number);
-            return h * 60 + m;
-          };
-
-          const newStart = timeToMinutes(time);
-          const newEnd = newStart + duration;
-
-          return !appointments.some(a => {
-            if (a.date !== date || a.status === 'Cancelado' || a.id === excludeId) return false;
-
-            const existingStart = timeToMinutes(a.time);
-            const existingEnd = existingStart + (a.duration || 60);
-
-            return newStart < existingEnd && newEnd > existingStart;
-          });
-        },
+        isSlotAvailable: (date, time, duration, excludeId) =>
+          horarioLivre(get().appointments, date, time, duration, excludeId),
 
         // Um insert por lote, não um por contato: a agenda inteira de um
         // iPhone passa de mil nomes, e um por um levava minutos.
@@ -1046,6 +1106,7 @@ export const useStore = create<AppStore>()(
           try {
             const { error } = await supabase.from('beautyos_services').update(updates).eq('id', id).eq('empresa_id', empresaDe(user));
             if (error) throw error;
+            set(s => ({ services: s.services.map(x => (x.id === id ? { ...x, ...updates } : x)) }));
           } catch (error) {
             handleSupabaseError(error, OperationType.UPDATE, `beautyos_services/${id}`);
           }
@@ -1089,7 +1150,7 @@ export const useStore = create<AppStore>()(
           try {
             const { error } = await supabase.from('beautyos_automation_logs').upsert({ id: logKey, empresa_id: empresaDe(user), sent_at: new Date().toISOString() });
             if (error) throw error;
-            set(s => ({ automationLogs: s.automationLogs.includes(logKey) ? s.automationLogs : [...s.automationLogs, logKey] }));
+            set(s => (s.automationLogs && !s.automationLogs.includes(logKey) ? { automationLogs: [...s.automationLogs, logKey] } : s));
           } catch (error) {
             handleSupabaseError(error, OperationType.WRITE, `beautyos_automation_logs/${logKey}`);
           }
@@ -1147,8 +1208,11 @@ export const useStore = create<AppStore>()(
         },
 
         updateSettings: async (updates) => {
-          const { user, settings } = get();
+          const { user, settings, configLoaded } = get();
           if (!user) return;
+          // Antes da primeira leitura, `settings` é só o padrão: gravar daqui
+          // apagava nome, PIX e tipo do negócio que estavam no banco.
+          if (!configLoaded) throw new Error('Configurações ainda não lidas');
           const newSettings = { ...settings, ...updates };
 
           // Aplica localmente antes de sincronizar: se a gravação falhar, a

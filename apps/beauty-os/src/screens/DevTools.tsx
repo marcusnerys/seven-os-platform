@@ -146,7 +146,7 @@ export default function DevTools({ onClose }: { onClose: () => void }) {
                   <Button 
                     variant="outline" 
                     className="justify-start border-white/5 hover:border-ios-gold/30 h-14"
-                    onClick={() => user && seedTestData(user.id)}
+                    onClick={() => user && seedTestData(user.id).catch(() => useStore.getState().setToast({ message: 'Não consegui criar os dados de teste.', type: 'error' }))}
                   >
                     <Zap size={16} className="mr-3 text-ios-cyan" />
                     <div className="text-left">
@@ -159,8 +159,8 @@ export default function DevTools({ onClose }: { onClose: () => void }) {
                     className="justify-start border-white/5 hover:border-red-500/30 h-14"
                     onClick={() => {
                       // Apagava toda a base da conta com um toque, sem pergunta.
-                      if (user && confirm('Apagar TODOS os clientes, agendamentos e lançamentos desta conta? Não dá para desfazer.')) {
-                        clearAllData(user.id);
+                      if (user && confirm('Apagar TODOS os clientes, agendamentos, lançamentos, serviços e notificações desta conta? Não dá para desfazer.')) {
+                        clearAllData(user.id).catch(() => useStore.getState().setToast({ message: 'Não consegui apagar tudo. Tente de novo.', type: 'error' }));
                       }
                     }}
                   >

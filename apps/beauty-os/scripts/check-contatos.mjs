@@ -79,4 +79,7 @@ assert.deepStrictEqual(contatosNovos([
   { nome: 'Lia', telefone: '0055 11 97777-1111', email: '' },
 ], []).map(c => c.phone), ['+1 415 555 0100', '00351 912 345 678', '(11) 97777-1111']);
 
+// Reimportar a mesma agenda não duplica quem tem número com 00.
+assert.deepStrictEqual(contatosNovos([{ nome: 'Rui', telefone: '00351 912 345 678', email: '' }], [{ name: 'Rui', phone: '00351 912 345 678' }]), []);
+
 console.log('OK — importação de contatos (.vcf e seletor)');

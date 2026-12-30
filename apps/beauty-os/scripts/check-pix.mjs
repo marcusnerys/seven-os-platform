@@ -1,5 +1,5 @@
 import assert from 'node:assert';
-import { codigoPix, crc16, chavePixValida, analisarChavePix, lerValorEmReais } from '../node_modules/.tmp/pix.mjs';
+import { codigoPix, crc16, chavePixValida, analisarChavePix, lerValorEmReais, lerPreco } from '../node_modules/.tmp/pix.mjs';
 
 // Exemplo oficial do Manual do BR Code (Banco Central): chave aleatória,
 // sem valor, "Fulano de Tal", "BRASILIA", txid "***" → CRC 1D3D.
@@ -27,6 +27,7 @@ const chaves = {
   '529.982.247-25': ['52998224725', 'cpf'],
   '52998224725': ['52998224725', 'cpf'],
   '11.222.333/0001-81': ['11222333000181', 'cnpj'],
+  '12.ABC.345/01DE-35': ['12ABC34501DE35', 'cnpj'],
   // Celular sem +55 tem 11 dígitos como o CPF: com dígito de CPF errado, é celular.
   '11999998888': ['+5511999998888', 'telefone'],
   '(11) 99999-8888': ['+5511999998888', 'telefone'],
@@ -38,7 +39,7 @@ const chaves = {
 for (const [digitada, [chave, tipo]] of Object.entries(chaves)) {
   assert.deepStrictEqual(analisarChavePix(digitada), { chave, tipo }, digitada);
 }
-for (const invalida of ['', '00000000000', '12345678901234', 'ana@', 'abc', '119999']) {
+for (const invalida of ['', '00000000000', '12345678901234', 'ana@', 'abc', '119999', '12.ABC.345/01DE-36']) {
   assert.ok(!chavePixValida(invalida), `inválida: ${invalida}`);
 }
 assert.ok(codigoPix({ chave: '529.982.247-25', nome: 'X', cidade: 'Y', valor: 10 }).includes('011152998224725'), 'CPF sem pontuação no código');
@@ -51,6 +52,9 @@ const valores = {
 for (const [texto, esperado] of Object.entries(valores)) assert.strictEqual(lerValorEmReais(texto), esperado, texto);
 for (const invalido of ['', 'abc', '0', '0,00', '0,004', '-5', '80,5,0x', '99999999999']) {
   assert.strictEqual(lerValorEmReais(invalido), null, `inválido: ${invalido}`);
+}
+for (const [texto, esperado] of [['0', 0], ['0,00', 0], ['R$ 0', 0], ['1.500,00', 1500], ['0,05', 0.05], ['10,999', null], ['1.234,567', null], ['1,234.567', null], ['1.234.567', 1234567], ['', null]]) {
+  assert.strictEqual(lerPreco(texto), esperado, `preço: ${texto}`);
 }
 // O campo 54 sai sempre em centavos.
 assert.ok(codigoPix({ chave: 'a@b.co', nome: 'X', cidade: 'Y', valor: 80.499999 }).includes('540580.50'), 'arredonda para centavos');

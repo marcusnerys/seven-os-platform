@@ -60,7 +60,7 @@ export function SincronizarCalendario() {
       <button
         type="button"
         onClick={adicionar}
-        className="min-h-14 py-1.5 rounded-2xl bg-ios-gold text-[#111214] text-[15px] font-bold flex items-center justify-center gap-2"
+        className="min-h-14 py-1.5 rounded-2xl bg-ios-gold text-sobre-destaque text-[15px] font-bold flex items-center justify-center gap-2"
       >
         <CalendarPlus size={20} /> {EH_IOS ? 'Adicionar ao Calendário do iPhone' : 'Adicionar ao Google Agenda'}
       </button>

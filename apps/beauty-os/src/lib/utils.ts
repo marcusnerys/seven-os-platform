@@ -6,6 +6,20 @@ export function cn(...inputs: ClassValue[]) {
 }
 
 /**
+ * Dinheiro como se escreve aqui: "R$ 1.250" ou "R$ 80,50". Com `centavos`,
+ * mostra sempre as duas casas, para colunas de extrato alinharem.
+ */
+export function reais(valor: number | null | undefined, centavos = false): string {
+  const v = Number(valor) || 0;
+  return v.toLocaleString('pt-BR', {
+    style: 'currency',
+    currency: 'BRL',
+    minimumFractionDigits: centavos || !Number.isInteger(v) ? 2 : 0,
+    maximumFractionDigits: 2,
+  });
+}
+
+/**
  * Data no formato YYYY-MM-DD segundo o relógio de quem está usando o app.
  *
  * `toISOString()` converte para UTC antes de formatar. Como o Brasil é UTC-3,
@@ -101,9 +115,21 @@ export function agoraEmSaoPaulo(): { dia: string; minutos: number } {
  * era gravado errado, e o WhatsApp recebia um número que não existe.
  */
 export function digitosTelefoneBR(raw: string): string {
-  let d = String(raw ?? '').replace(/\D/g, '').replace(/^0+/, '');
+  const crus = String(raw ?? '').replace(/\D/g, '');
+  let d = crus.replace(/^0+/, '');
   if (d.length >= 12 && d.startsWith('55')) d = d.slice(2);
+  // "015 11 91234-5678": zero, operadora de longa distância e só então o DDD.
+  else if (/^0[1-9]/.test(crus) && (d.length === 12 || d.length === 13)) d = d.slice(2);
   return d.replace(/^0+/, '');
+}
+
+/** Número de outro país: "+1 415...", "00351...". */
+export const ehInternacional = (raw: string): boolean => /^\s*(\+|00)(?!55)/.test(String(raw ?? ''));
+
+/** Telefone para ler na tela. O que não é número brasileiro completo sai como foi gravado. */
+export function mostrarTelefone(raw: string): string {
+  const n = ehInternacional(raw) ? 0 : digitosTelefoneBR(raw).length;
+  return n === 10 || n === 11 ? formatarTelefoneBR(digitosTelefoneBR(raw)) : String(raw ?? '').trim();
 }
 
 /**
@@ -116,6 +142,9 @@ export function digitosTelefoneBR(raw: string): string {
  */
 export function formatarTelefoneBR(raw: string): string {
   const texto = String(raw ?? '');
+  // De outro país fica como veio. "+55" digitado aos poucos também espera
+  // ficar completo: antes disso não dá para saber se 55 é o país ou o DDD.
+  if (ehInternacional(texto) || (/^\s*\+/.test(texto) && texto.replace(/\D/g, '').length < 12)) return texto.trimStart();
   const digitado = texto.trimStart().startsWith('(');
   const d = (digitado ? texto.replace(/\D/g, '') : digitosTelefoneBR(texto)).slice(0, 11);
   if (d.length <= 2) return d ? `(${d}` : '';
@@ -214,3 +243,6 @@ export function novoUUID(): string {
   const h = Array.from(b, x => x.toString(16).padStart(2, '0')).join('');
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
 }
+
+/** Registro de "parabéns já tratado", por pessoa: um por dia fazia os demais da fila sumirem. */
+export const chaveAniversario = (clienteId: string, dia: string) => `birthday_${dia}_${clienteId}`;

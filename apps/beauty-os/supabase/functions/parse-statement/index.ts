@@ -58,6 +58,21 @@ const INTERVALO_PROGRESSO_MS = 1_500;
 
 type Transacao = { date: string; description: string; amount: number; type: 'revenue' | 'expense'; category: string };
 
+/**
+ * Tipo pelo começo do arquivo, não pelo que o celular declara: gerenciador de
+ * arquivos do Android manda PDF sem tipo, e ele seguia como foto e falhava.
+ */
+const COMECOS: [string, string][] = [
+  ['JVBERi', 'application/pdf'], ['/9j/', 'image/jpeg'], ['iVBORw', 'image/png'], ['UklGR', 'image/webp'],
+];
+function tipoDoArquivo(base64: string, declarado: string): string {
+  const achado = COMECOS.find(([comeco]) => base64.startsWith(comeco));
+  if (achado) return achado[1];
+  // HEIC do iPhone: "ftyp" logo depois dos 4 bytes de tamanho.
+  try { if (atob(base64.slice(0, 16)).slice(4, 8) === 'ftyp') return 'image/heic'; } catch { /* base64 inválido: vale o declarado */ }
+  return TIPOS_ACEITOS.includes(declarado) ? declarado : 'image/jpeg';
+}
+
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
     status,
@@ -71,12 +86,29 @@ const json = (body: unknown, status = 200) =>
  * o dobro de texto — e no nível gratuito o Gemini escreve devagar: era a
  * maior parte da espera.
  */
+/** 1234.56, "1.234,56" ou "R$ 50,00": a IA às vezes copia o valor como está no extrato. */
+function lerValor(bruto: unknown): number {
+  if (typeof bruto === 'number') return Math.abs(bruto);
+  let s = String(bruto ?? '').replace(/[^\d.,]/g, '');
+  if (s.lastIndexOf(',') > s.lastIndexOf('.')) s = s.replace(/\./g, '').replace(',', '.');
+  else if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
+  else s = s.replace(/,/g, '');
+  return s ? Number(s) : NaN;
+}
+
 function lerLinha(linha: string): Transacao | null {
-  const limpa = linha.trim().replace(/,$/, '');
+  // Resposta em lista de listas: a primeira e a última linha trazem o colchete de fora.
+  const limpa = linha.trim().replace(/,$/, '').replace(/^\[\s*\[/, '[').replace(/\]\s*\]$/, ']');
   if (!limpa.startsWith('[') || !limpa.endsWith(']')) return null;
+  // Três casas decimais não é dinheiro: é 1.500 com ponto de milhar. Conferido no
+  // texto, porque como número já virou 1.5. Melhor avisar que gravar R$ 1,50.
+  if (/,\s*-?\d+\.\d{3,}\s*,\s*"[rd]"/.test(limpa)) return null;
   try {
-    const [date, description, amount, tipo, category] = JSON.parse(limpa);
-    const valor = Math.abs(Number(amount));
+    const campos = JSON.parse(limpa);
+    const [date, description, amount, tipo, category] = campos;
+    // 150,50 sem aspas vira dois campos e empurra o resto: a entrada virava despesa de 150.
+    if (campos.length > 5 || (tipo !== 'r' && tipo !== 'd')) return null;
+    const valor = lerValor(amount);
     if (typeof date !== 'string' || !Number.isFinite(valor) || valor === 0) return null;
     return {
       date,
@@ -106,6 +138,13 @@ function lerTexto(texto: string): Transacao[] {
   }
 }
 
+/** Linhas que são de transação mas não deu para entender: a pessoa precisa saber. */
+function contarIlegiveis(texto: string): number {
+  return texto.split('\n').filter(l => /^\s*\[+\s*"/.test(l) && /\]\s*,?\s*$/.test(l) && !/\]\s*,\s*\[/.test(l) &&
+    // Taxa zerada e o modelo do formato repetido não são lançamentos perdidos.
+    !l.includes('AAAA-MM-DD') && !/^\s*\[+\s*"[^"]*"\s*,\s*"(?:[^"\\]|\\.)*"\s*,\s*"?-?(R\$\s*)?0+([.,]0+)?"?\s*,\s*"[rd]"/.test(l) && lerLinha(l) === null).length;
+}
+
 /** Quantas linhas completas já chegaram (a última pode estar pela metade). */
 function contarProntas(texto: string): number {
   const linhas = texto.split('\n');
@@ -122,7 +161,7 @@ async function lerComGemini(
   partes: unknown[],
   aoProgredir: (encontradas: number) => void,
   tentativas: string[],
-): Promise<Transacao[]> {
+): Promise<{ transacoes: Transacao[]; aviso: string | null }> {
   const inicio = Date.now();
   let ultimoErro = 'A leitura com IA está ocupada agora. Tente de novo em alguns minutos.';
 
@@ -166,6 +205,7 @@ async function lerComGemini(
         let pendente = '';
         let texto = '';
         let contadas = 0;
+        let cortado = false;
         for (;;) {
           const { value, done } = await leitor.read();
           if (done) break;
@@ -176,6 +216,7 @@ async function lerComGemini(
             if (!evento.startsWith('data:')) continue;
             try {
               const dado = JSON.parse(evento.slice(5));
+              if (dado?.candidates?.[0]?.finishReason === 'MAX_TOKENS') cortado = true;
               for (const parte of dado?.candidates?.[0]?.content?.parts ?? []) {
                 if (typeof parte?.text === 'string' && !parte.thought) texto += parte.text;
               }
@@ -188,10 +229,20 @@ async function lerComGemini(
           }
         }
 
+        // Resposta em branco acontece com o modelo cheio: vale tentar o outro.
+        if (!texto.trim()) {
+          tentativas.push(`${modelo.nome} vazio ${Date.now() - t0}ms`);
+          continue;
+        }
         const transacoes = lerTexto(texto);
         tentativas.push(`${modelo.nome} ok ${Date.now() - t0}ms`);
         if (!transacoes.length) console.error('Resposta sem transações:', texto.slice(0, 500));
-        return transacoes;
+        const ilegiveis = contarIlegiveis(texto);
+        const avisos = [
+          cortado ? AVISO_CORTADO : '',
+          ilegiveis ? `${ilegiveis === 1 ? 'Uma linha não pôde ser lida' : `${ilegiveis} linhas não puderam ser lidas`}. Confira com o extrato.` : '',
+        ].filter(Boolean);
+        return { transacoes, aviso: avisos.join(' ') || null };
       } catch (erro) {
         tentativas.push(`${modelo.nome} ${sinal.aborted ? 'prazo' : 'rede'} ${Date.now() - t0}ms`);
         console.error('Falha ao chamar o Gemini:', erro);
@@ -200,6 +251,9 @@ async function lerComGemini(
   }
   throw new Error(ultimoErro);
 }
+
+// A resposta tem tamanho máximo: um extrato de muitos meses entrava pela metade, sem aviso.
+const AVISO_CORTADO = 'O extrato é longo e a leitura parou antes do fim. Envie o restante em outro arquivo.';
 
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') {
@@ -267,7 +321,7 @@ Responda só com linhas, uma transação por linha, cada linha um array JSON:
 
     const partes = [
       { text: prompt },
-      { inline_data: { mime_type: TIPOS_ACEITOS.includes(mimeType) ? mimeType : 'image/jpeg', data: fileBase64 } },
+      { inline_data: { mime_type: tipoDoArquivo(String(fileBase64), String(mimeType)), data: fileBase64 } },
     ];
 
     // App de versão anterior, ainda no cache de algum celular: espera a
@@ -275,7 +329,7 @@ Responda só com linhas, uma transação por linha, cada linha um array JSON:
     if (!segundoPlano) {
       const tentativas: string[] = [];
       try {
-        const transactions = await lerComGemini(GEMINI_API_KEY, partes, () => {}, tentativas);
+        const { transacoes: transactions } = await lerComGemini(GEMINI_API_KEY, partes, () => {}, tentativas);
         return json({ transactions });
       } catch (erro) {
         return json({ error: (erro as Error).message }, 503);
@@ -308,13 +362,13 @@ Responda só com linhas, uma transação por linha, cada linha um array JSON:
     let ultimoAviso = 0;
     const ler = (async () => {
       try {
-        const transacoes = await lerComGemini(GEMINI_API_KEY, partes, encontradas => {
+        const { transacoes, aviso } = await lerComGemini(GEMINI_API_KEY, partes, encontradas => {
           if (Date.now() - ultimoAviso < INTERVALO_PROGRESSO_MS) return;
           ultimoAviso = Date.now();
           atualizar({ encontradas });
         }, tentativas);
         await atualizar(transacoes.length
-          ? { status: 'pronto', transacoes, encontradas: transacoes.length, erro: null }
+          ? { status: 'pronto', transacoes, encontradas: transacoes.length, erro: aviso }
           : { status: 'erro', erro: 'Nenhuma transação encontrada. Tente uma foto mais nítida.' });
       } catch (erro) {
         await atualizar({ status: 'erro', erro: (erro as Error).message || 'Erro ao ler o extrato.' });
